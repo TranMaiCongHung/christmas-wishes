@@ -128,14 +128,21 @@
   .is-past-hero .countdown__label {
     font-size: max(0.85rem, 0.24em);
   }
+
+  /* Có tờ thư: đếm ngược thu nhỏ hơn và dàn cùng cột với hai nút để nhường chiều cao cho tờ thư. */
+  .is-scrolled.has-letter .countdown {
+    left: 50%;
+    right: 3%;
+    transform: scale(0.68);
+  }
 }
 
 /* Màn dọc: giới thiệu và đếm ngược xếp chồng ở đỉnh, đè lên cây. */
 @media (max-aspect-ratio: 1/1) {
   .hero {
-    top: 0.75rem;
-    left: 0.75rem;
-    right: 0.75rem;
+    top: max(0.75rem, env(safe-area-inset-top));
+    left: max(0.75rem, env(safe-area-inset-left));
+    right: max(0.75rem, env(safe-area-inset-right));
     width: auto;
     transform: none;
     text-align: center;
@@ -153,8 +160,8 @@
 
   .countdown,
   .is-past-hero .countdown {
-    left: 0.75rem;
-    right: 0.75rem;
+    left: max(0.75rem, env(safe-area-inset-left));
+    right: max(0.75rem, env(safe-area-inset-right));
     font-size: clamp(1.6rem, 8vw, 3.5rem);
     transform: none;
     text-shadow:
@@ -167,7 +174,7 @@
   }
 
   .is-past-hero .countdown {
-    top: 0.75rem;
+    top: max(0.75rem, env(safe-area-inset-top));
   }
 
   .countdown--christmas .countdown__heading {
