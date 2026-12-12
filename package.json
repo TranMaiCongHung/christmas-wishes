@@ -1,0 +1,33 @@
+{
+  "name": "ascii-christmas-tree",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --ext .ts --max-warnings 0",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "db:local": "wrangler d1 migrations apply christmas-wishes --local",
+    "dev:full": "npm run build && wrangler pages dev"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.10.1",
+    "typescript": "~5.5.4",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.173.1"
+  }
+}

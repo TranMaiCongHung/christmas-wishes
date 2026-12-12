@@ -1,0 +1,145 @@
+html,
+body {
+  width: 100%;
+  background: #000;
+  color: #fff;
+  font-family: Consolas, Menlo, 'DejaVu Sans Mono', 'Courier New', monospace;
+}
+
+html {
+  min-height: 100%;
+  /* Ẩn thanh cuộn của trang: vẫn cuộn bằng chuột, cảm ứng, bàn phím và nút "Cuộn xuống". */
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+.scene-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+}
+
+.scroll-spacer {
+  height: 220vh;
+  pointer-events: none;
+}
+
+.greeting {
+  position: fixed;
+  z-index: 1;
+  top: 50%;
+  left: 55%;
+  right: 6%;
+  margin-top: -5rem;
+  text-align: left;
+  color: #fff1cf;
+  text-shadow:
+    0 0 12px rgba(255, 200, 100, 0.55),
+    0 0 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.greeting__to {
+  font-size: clamp(1.8rem, 4vw, 3.2rem);
+  line-height: 1.15;
+}
+
+.greeting__msg {
+  margin-top: 0.8rem;
+  font-size: clamp(1rem, 1.8vw, 1.4rem);
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.scroll-hint {
+  position: fixed;
+  z-index: 1;
+  /* Góc phải dưới, nằm trên hàng nút điều khiển. */
+  right: 2.25rem;
+  bottom: 4.5rem;
+  text-align: center;
+  font-size: clamp(1.15rem, 1.5vw, 1.8rem);
+  font-weight: bold;
+  color: #fff1cf;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.scroll-hint__label {
+  display: inline-block;
+  animation: bob 1.8s ease-in-out infinite;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .greeting {
+    top: auto;
+    left: 1.5rem;
+    right: 1.5rem;
+    bottom: 12vh;
+    margin-top: 0;
+    text-align: center;
+  }
+}
+
+.controls {
+  position: fixed;
+  z-index: 2;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.controls button {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  opacity: 0.6;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+}
+
+.controls button:hover,
+.controls button:focus-visible {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.controls button[aria-pressed='false'] {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint__label {
+    animation: none;
+  }
+
+  .controls button {
+    transition: none;
+  }
+}

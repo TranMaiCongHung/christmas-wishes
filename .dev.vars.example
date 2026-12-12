@@ -1,0 +1,5 @@
+# Sao chép thành .dev.vars (không commit) để chạy local.
+# Bắt buộc: chuỗi ngẫu nhiên dài, dùng làm khoá HMAC băm IP.
+IP_HASH_SALT=
+# Tuỳ chọn: chỉ đặt khi bật Turnstile (cần cả VITE_TURNSTILE_SITE_KEY trong .env.local).
+# TURNSTILE_SECRET=
