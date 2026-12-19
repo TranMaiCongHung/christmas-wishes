@@ -3,6 +3,7 @@
 export const WISH_LIMITS = {
   contentMax: 200,
   authorMax: 30,
+  replyMax: 200,
 } as const;
 
 export const CLIENT_ID_HEADER = 'X-Client-Id';
@@ -23,6 +24,24 @@ export interface NewWishBody {
   readonly content: string;
   readonly author?: string;
   readonly turnstileToken?: string;
+}
+
+export interface NewReplyBody {
+  readonly content: string;
+}
+
+export interface WishReply {
+  readonly id: string;
+  readonly content: string;
+  readonly createdAt: number;
+}
+
+export interface MyWishWithReplies {
+  readonly id: string;
+  readonly content: string;
+  readonly author: string | null;
+  readonly createdAt: number;
+  readonly replies: readonly WishReply[];
 }
 
 // Ký tự điều khiển, định dạng (zero-width, bidi, BOM...), surrogate lẻ và các "khoảng trống vô hình".

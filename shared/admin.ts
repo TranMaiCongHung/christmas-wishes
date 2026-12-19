@@ -18,12 +18,16 @@ export interface AdminSummary {
   readonly openedLastHour: number;
   readonly totalReports: number;
   readonly reportedWishes: number;
+  readonly totalReplies: number;
+  readonly replies24h: number;
+  readonly repliedWishes: number;
 }
 
 export interface AdminDailyPoint {
   readonly date: string;
   readonly wishesSent: number;
   readonly newVisitors: number;
+  readonly repliesSent: number;
 }
 
 export interface AdminWishRow {
@@ -32,8 +36,19 @@ export interface AdminWishRow {
   readonly author: string | null;
   readonly status: 'visible' | 'hidden';
   readonly deliveredCount: number;
+  readonly replyCount: number;
   readonly reportCount: number;
   readonly isSeed: boolean;
+  readonly createdAt: number;
+}
+
+export interface AdminReplyRow {
+  readonly id: string;
+  readonly wishId: string;
+  readonly wishContent: string;
+  readonly wishAuthor: string | null;
+  readonly wishIsSeed: boolean;
+  readonly content: string;
   readonly createdAt: number;
 }
 
@@ -41,5 +56,6 @@ export interface AdminOverview {
   readonly summary: AdminSummary;
   readonly daily: readonly AdminDailyPoint[];
   readonly wishes: readonly AdminWishRow[];
+  readonly replies: readonly AdminReplyRow[];
   readonly generatedAt: number;
 }

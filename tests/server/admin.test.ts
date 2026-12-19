@@ -1,10 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AdminOverview } from '../../shared/admin';
-import { adminDeleteWish, adminLogin, adminLogout, adminOverview, adminUpdateWish } from '../../server/handlers/admin';
+import {
+  adminDeleteReply,
+  adminDeleteWish,
+  adminLogin,
+  adminLogout,
+  adminOverview,
+  adminUpdateWish,
+} from '../../server/handlers/admin';
 import { createWish } from '../../server/handlers/createWish';
 import { heartbeat } from '../../server/handlers/heartbeat';
 import { randomWish } from '../../server/handlers/randomWish';
+import { replyWish } from '../../server/handlers/replyWish';
 import { reportWish } from '../../server/handlers/reportWish';
 import type { Env } from '../../server/types';
 import { createDatabase, toD1 } from './d1';
@@ -107,6 +115,10 @@ describe('admin authentication', () => {
       (await adminDeleteWish(req('https://example.test/api/admin/wishes/abc', { method: 'DELETE' }), env, 'abc'))
         .status,
     ).toBe(401);
+    expect(
+      (await adminDeleteReply(req('https://example.test/api/admin/replies/abc', { method: 'DELETE' }), env, 'abc'))
+        .status,
+    ).toBe(401);
   });
 
   it('clears the cookie on logout', async () => {
@@ -154,6 +166,23 @@ describe('admin overview and moderation', () => {
       now,
     );
 
+    const aliceWishId = (sqlite.prepare("SELECT id FROM wishes WHERE author = 'Minh'").get() as { id: string }).id;
+    expect(
+      (
+        await replyWish(
+          req(`https://example.test/api/wishes/${aliceWishId}/reply`, {
+            method: 'POST',
+            client: BOB,
+            ip: '2.2.2.2',
+            body: { content: 'Cảm ơn Minh nhiều nha!' },
+          }),
+          env,
+          aliceWishId,
+          now,
+        )
+      ).status,
+    ).toBe(201);
+
     const cookie = await loginAndGetCookie(now);
     const res = await adminOverview(
       req('https://example.test/api/admin/overview?filter=all', { cookie }),
@@ -181,9 +210,20 @@ describe('admin overview and moderation', () => {
       openedLastHour: 1,
       totalReports: 1,
       reportedWishes: 1,
+      totalReplies: 1,
+      replies24h: 1,
+      repliedWishes: 1,
     });
     expect(data.daily).toHaveLength(7);
-    expect(data.daily[6]).toMatchObject({ wishesSent: 1, newVisitors: 2 });
+    expect(data.daily[6]).toMatchObject({ wishesSent: 1, newVisitors: 2, repliesSent: 1 });
+    expect(data.replies).toHaveLength(1);
+    expect(data.replies[0]).toMatchObject({
+      wishId: aliceWishId,
+      wishContent: 'Chúc Giáng sinh an lành nhé',
+      wishAuthor: 'Minh',
+      wishIsSeed: false,
+      content: 'Cảm ơn Minh nhiều nha!',
+    });
 
     // Lọc theo người dùng gửi và tìm kiếm.
     const userOnly = (await (
@@ -194,7 +234,7 @@ describe('admin overview and moderation', () => {
       )
     ).json()) as AdminOverview;
     expect(userOnly.wishes).toHaveLength(1);
-    expect(userOnly.wishes[0]).toMatchObject({ author: 'Minh', isSeed: false });
+    expect(userOnly.wishes[0]).toMatchObject({ author: 'Minh', isSeed: false, replyCount: 1 });
 
     // Lọc theo bị báo cáo.
     const reported = (await (
@@ -261,6 +301,46 @@ describe('admin overview and moderation', () => {
     expect(
       (await adminDeleteWish(req(`https://example.test/api/admin/wishes/${id}`, { method: 'DELETE', cookie }), env, id, now))
         .status,
+    ).toBe(404);
+  });
+
+  it('deletes replies and returns 404 for unknown reply ids', async () => {
+    const now = 1_766_100_000_000;
+    const cookie = await loginAndGetCookie(now);
+    const wishId = (sqlite.prepare('SELECT id FROM wishes LIMIT 1').get() as { id: string }).id;
+    const replyRes = await replyWish(
+      req(`https://example.test/api/wishes/${wishId}/reply`, {
+        method: 'POST',
+        client: BOB,
+        ip: '2.2.2.2',
+        body: { content: 'Hồi âm cần xoá' },
+      }),
+      env,
+      wishId,
+      now,
+    );
+    const replyId = ((await replyRes.json()) as { reply: { id: string } }).reply.id;
+
+    expect(
+      (
+        await adminDeleteReply(
+          req(`https://example.test/api/admin/replies/${replyId}`, { method: 'DELETE', cookie }),
+          env,
+          replyId,
+          now,
+        )
+      ).status,
+    ).toBe(200);
+    expect(sqlite.prepare('SELECT id FROM replies WHERE id = ?').get(replyId)).toBeUndefined();
+    expect(
+      (
+        await adminDeleteReply(
+          req(`https://example.test/api/admin/replies/${replyId}`, { method: 'DELETE', cookie }),
+          env,
+          replyId,
+          now,
+        )
+      ).status,
     ).toBe(404);
   });
 });

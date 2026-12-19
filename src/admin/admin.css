@@ -27,7 +27,8 @@ body {
   min-height: 100%;
   background: radial-gradient(circle at top, #1f170c 0%, var(--bg) 55%);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Lexend', sans-serif;
+  font-optical-sizing: auto;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -310,6 +311,10 @@ button {
   border-radius: 14px;
 }
 
+.panel--spaced {
+  margin-top: 1.25rem;
+}
+
 .panel__title {
   margin: 0 0 0.9rem;
   font-size: 0.98rem;
@@ -426,6 +431,13 @@ button {
   font-size: 0.8rem;
   font-style: italic;
   color: var(--muted);
+}
+
+.reply-parent {
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .wish-time {

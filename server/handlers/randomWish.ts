@@ -13,18 +13,49 @@ SELECT ?, ?
 WHERE (SELECT COUNT(*) FROM random_requests WHERE ip_hash = ? AND created_at > ?) < ?
 RETURNING id`;
 
-// Một câu lệnh duy nhất nên việc chọn và tăng delivered_count là nguyên tử.
-const PICK_WISH = `
+// Chọn nguyên tử một thư thật chưa từng gửi cho client này và không phải thư của chính họ.
+const PICK_REAL_WISH = `
 UPDATE wishes SET delivered_count = delivered_count + 1
 WHERE id = (
   SELECT id FROM wishes
-  WHERE status = 'visible' AND (client_hash IS NULL OR client_hash <> ?)
+  WHERE status = 'visible'
+    AND client_hash IS NOT NULL
+    AND client_hash <> ?
+    AND NOT EXISTS (
+      SELECT 1 FROM wish_deliveries d
+      WHERE d.wish_id = wishes.id AND d.client_hash = ?
+    )
   ORDER BY delivered_count, RANDOM()
   LIMIT 1
 )
 RETURNING id, content, author`;
 
-export function randomWish(request: Request, env: Env, now: number = Date.now()): Promise<Response> {
+// Chọn nguyên tử một thư mẫu chưa từng gửi cho client này.
+const PICK_SEED_WISH = `
+UPDATE wishes SET delivered_count = delivered_count + 1
+WHERE id = (
+  SELECT id FROM wishes
+  WHERE status = 'visible'
+    AND client_hash IS NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM wish_deliveries d
+      WHERE d.wish_id = wishes.id AND d.client_hash = ?
+    )
+  ORDER BY delivered_count, RANDOM()
+  LIMIT 1
+)
+RETURNING id, content, author`;
+
+const RECORD_DELIVERY = `
+INSERT OR IGNORE INTO wish_deliveries (wish_id, client_hash, delivered_at)
+VALUES (?, ?, ?)`;
+
+export function randomWish(
+  request: Request,
+  env: Env,
+  now: number = Date.now(),
+  random: () => number = Math.random,
+): Promise<Response> {
   return guard(async () => {
     const salt = requireSalt(env);
     const clientHash = await hashClient(request);
@@ -35,7 +66,18 @@ export function randomWish(request: Request, env: Env, now: number = Date.now())
       .bind(ipHash, now, ipHash, windowStart, SERVER_CONFIG.randomLimitMax)
       .first<{ id: number }>();
     if (!allowed) throw new HttpError(429, 'rate_limit', ERROR_MESSAGES.randomRateLimit);
-    const wish = await env.DB.prepare(PICK_WISH).bind(clientHash).first<Wish>();
+
+    const preferReal = random() < SERVER_CONFIG.realWishWeight;
+    const pickReal = () => env.DB.prepare(PICK_REAL_WISH).bind(clientHash, clientHash).first<Wish>();
+    const pickSeed = () => env.DB.prepare(PICK_SEED_WISH).bind(clientHash).first<Wish>();
+
+    let wish = preferReal ? await pickReal() : await pickSeed();
+    if (!wish) {
+      wish = preferReal ? await pickSeed() : await pickReal();
+    }
+    if (wish) {
+      await env.DB.prepare(RECORD_DELIVERY).bind(wish.id, clientHash, now).run();
+    }
     return json({ wish });
   });
 }

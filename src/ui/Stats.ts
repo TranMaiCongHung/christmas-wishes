@@ -40,12 +40,12 @@ export class Stats {
     this.root.append(onlineRow, wishesRow, deliveredRow);
     container.appendChild(this.root);
     document.addEventListener('visibilitychange', this.onVisibility);
-    this.refresh();
+    if (!document.hidden) this.refresh();
   }
 
   /** Gửi heartbeat ngay (vd. sau khi gửi hoặc mở thư) rồi tính lại chu kỳ. */
   refresh(): void {
-    void this.beat();
+    if (!document.hidden) void this.beat();
   }
 
   dispose(): void {

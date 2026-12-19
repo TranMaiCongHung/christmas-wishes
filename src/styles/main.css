@@ -3,7 +3,8 @@ body {
   width: 100%;
   background: #000;
   color: #fff;
-  font-family: Consolas, Menlo, 'DejaVu Sans Mono', 'Courier New', monospace;
+  font-family: 'Lexend', sans-serif;
+  font-optical-sizing: auto;
   -webkit-text-size-adjust: 100%;
   overflow-x: clip;
 }
@@ -102,29 +103,57 @@ html::-webkit-scrollbar {
   gap: 0.5rem;
 }
 
-/* Màn dọc hẹp: hai nút xếp dọc để không đè bảng số liệu; gợi ý cuộn nằm hẳn phía trên. */
+/* Màn dọc: xếp cụm nút góc phải thành 2 hàng: hàng 1 Chụp ảnh, hàng 2 Xoay + Trang trí. */
 @media (max-aspect-ratio: 1/1) {
   .controls {
-    flex-direction: column;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    justify-items: end;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: none;
+  }
+
+  .controls button.controls__capture {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .controls button:first-child {
+    order: 2;
+  }
+
+  .controls button.controls__customize {
+    order: 3;
   }
 
   .scroll-hint {
-    right: max(1.5rem, calc(env(safe-area-inset-right) + 0.75rem));
-    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(5.8rem + env(safe-area-inset-bottom));
+    font-size: 0.78rem;
   }
 
-  /* Có tờ thư: bảng số liệu đã ẩn nên hai nút trở lại hàng ngang cho đỡ tốn chiều cao. */
+  /* Có tờ thư: bảng số liệu đã ẩn nên các nút trải lại 1 hàng ngang cho đỡ tốn chiều cao. */
   .is-scrolled.has-letter .controls {
+    display: flex;
     flex-direction: row;
+    flex-wrap: nowrap;
+    max-width: none;
+  }
+
+  .is-scrolled.has-letter .controls button {
+    order: 0;
+    grid-column: auto;
   }
 }
 
 /* Điện thoại dọc màn thấp (vd. 320x568, 360x640, 375x667): thu gọn gợi ý cuộn. */
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
   .scroll-hint {
-    font-size: 1rem;
-    bottom: calc(5rem + env(safe-area-inset-bottom));
+    font-size: 0.72rem;
+    bottom: calc(5.4rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -135,12 +164,36 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Màn cảm ứng: vùng chạm thoải mái hơn cho nút xoay/màu. */
+/* Màn cảm ứng: vùng chạm thoải mái hơn cho nút xoay/chụp/trang trí. */
 @media (pointer: coarse) {
   .controls button {
     min-height: 2.25rem;
     padding: 0.4rem 0.7rem;
     font-size: 0.78rem;
+  }
+
+  .controls button.controls__capture {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .controls button.controls__customize {
+    min-height: 2.35rem;
+    padding: 0.45rem 1rem;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-width: 420px) {
+  .controls {
+    gap: 0.3rem;
+  }
+
+  .controls button.controls__capture,
+  .controls button.controls__customize {
+    padding-inline: 0.65rem;
+    font-size: 0.74rem;
   }
 }
 
@@ -174,6 +227,56 @@ html::-webkit-scrollbar {
   color: rgba(255, 255, 255, 0.45);
 }
 
+.controls button.controls__capture {
+  padding: 0.36rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ffe7b0;
+  background: rgba(24, 18, 10, 0.78);
+  border: 1.5px solid rgba(255, 216, 120, 0.65);
+  border-radius: 999px;
+  opacity: 0.92;
+  transition:
+    opacity 0.2s,
+    box-shadow 0.2s,
+    background 0.2s;
+}
+
+.controls button.controls__capture:hover,
+.controls button.controls__capture:focus-visible {
+  opacity: 1;
+  background: rgba(65, 45, 16, 0.88);
+  box-shadow: 0 0 14px rgba(255, 216, 120, 0.45);
+}
+
+.controls button.controls__customize {
+  padding: 0.38rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe7a3, #f2b838);
+  border: 1.5px solid #ffeeb8;
+  border-radius: 999px;
+  box-shadow: 0 0 14px rgba(255, 196, 70, 0.45);
+  opacity: 1;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    filter 0.2s;
+}
+
+.controls button.controls__customize:hover,
+.controls button.controls__customize:focus-visible {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #ffefbe, #f6c44e);
+  box-shadow: 0 0 20px rgba(255, 196, 70, 0.75);
+}
+
+.controls button.controls__customize[aria-expanded='true'] {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 @keyframes bob {
   0%,
   100% {
@@ -185,12 +288,57 @@ html::-webkit-scrollbar {
   }
 }
 
+.is-photo-mode .hero,
+.is-photo-mode .hud,
+.is-photo-mode .greeting,
+.is-photo-mode .scroll-hint,
+.is-photo-mode .stats,
+.is-photo-mode .controls,
+.is-photo-mode .customizer {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.photo-hint {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.45rem 1rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: #fff3d6;
+  background: rgba(14, 14, 22, 0.78);
+  border: 1px solid rgba(255, 216, 120, 0.45);
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+
+.photo-hint[hidden] {
+  display: none;
+}
+
+.photo-hint.is-fading {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scroll-hint__label {
     animation: none;
   }
 
-  .controls button {
+  .controls button,
+  .controls button.controls__customize {
     transition: none;
+  }
+
+  .controls button.controls__customize:hover,
+  .controls button.controls__customize:focus-visible {
+    transform: none;
   }
 }

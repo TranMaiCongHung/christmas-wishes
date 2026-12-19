@@ -1,5 +1,11 @@
 import './admin.css';
-import type { AdminDailyPoint, AdminOverview, AdminWishFilter, AdminWishRow } from '../../shared/admin';
+import type {
+  AdminDailyPoint,
+  AdminOverview,
+  AdminReplyRow,
+  AdminWishFilter,
+  AdminWishRow,
+} from '../../shared/admin';
 import type { ApiErrorBody } from '../../shared/wish';
 
 const FILTERS: readonly { id: AdminWishFilter; label: string }[] = [
@@ -229,6 +235,9 @@ function createWishRow(wish: AdminWishRow, root: HTMLElement): HTMLTableRowEleme
   const tdDelivered = el('td', undefined, formatNumber(wish.deliveredCount));
   tdDelivered.dataset.label = 'Đã mở';
 
+  const tdReplies = el('td', undefined, formatNumber(wish.replyCount));
+  tdReplies.dataset.label = 'Hồi âm';
+
   const tdReports = el('td', undefined, formatNumber(wish.reportCount));
   tdReports.dataset.label = 'Báo cáo';
 
@@ -260,8 +269,67 @@ function createWishRow(wish: AdminWishRow, root: HTMLElement): HTMLTableRowEleme
   actions.append(toggleBtn, deleteBtn);
   tdActions.append(actions);
 
-  tr.append(tdTime, tdContent, tdStatus, tdDelivered, tdReports, tdActions);
+  tr.append(tdTime, tdContent, tdStatus, tdDelivered, tdReplies, tdReports, tdActions);
   return tr;
+}
+
+function createReplyRow(reply: AdminReplyRow, root: HTMLElement): HTMLTableRowElement {
+  const tr = el('tr');
+
+  const tdTime = el('td', 'wish-time', formatDateTime(reply.createdAt));
+  tdTime.dataset.label = 'Thời gian';
+
+  const tdContent = el('td');
+  tdContent.dataset.label = 'Hồi âm';
+  tdContent.append(el('div', 'wish-content', reply.content));
+
+  const tdParent = el('td');
+  tdParent.dataset.label = 'Trả lời cho';
+  const parentBox = el('div', 'reply-parent', reply.wishContent);
+  tdParent.append(parentBox);
+  const meta = el('div', 'wish-author');
+  meta.textContent = reply.wishAuthor ? `— ${reply.wishAuthor}` : '— Ẩn danh';
+  if (reply.wishIsSeed) {
+    meta.append(el('span', 'badge badge--seed', 'Mẫu'));
+  }
+  tdParent.append(meta);
+
+  const tdActions = el('td');
+  const actions = el('div', 'row-actions');
+  const deleteBtn = el('button', 'btn btn--small btn--danger', 'Xoá');
+  deleteBtn.type = 'button';
+  deleteBtn.disabled = state.busyId === reply.id;
+  deleteBtn.addEventListener('click', () => {
+    if (!window.confirm('Bạn có chắc muốn xoá vĩnh viễn hồi âm này?')) return;
+    void deleteReply(root, reply.id);
+  });
+  actions.append(deleteBtn);
+  tdActions.append(actions);
+
+  tr.append(tdTime, tdContent, tdParent, tdActions);
+  return tr;
+}
+
+async function deleteReply(root: HTMLElement, id: string): Promise<void> {
+  state.busyId = id;
+  state.error = '';
+  renderDashboard(root);
+
+  const result = await apiFetch<{ ok: true }>(`/api/admin/replies/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+
+  state.busyId = null;
+  if (!result.ok) {
+    if (result.status === 401) {
+      renderLogin(root, result.message);
+      return;
+    }
+    state.error = result.message;
+    renderDashboard(root);
+    return;
+  }
+  await loadOverview(root);
 }
 
 async function mutateWish(
@@ -341,7 +409,7 @@ function renderDashboard(root: HTMLElement): void {
   // KPI cards
   const kpiGrid = el('section', 'kpi-grid');
   kpiGrid.append(
-    createKpiCard('Đang online', formatNumber(s.online), 'Trong 75 giây gần nhất', { liveDot: true }),
+    createKpiCard('Đang online', formatNumber(s.online), 'Trong ~2 phút gần nhất', { liveDot: true }),
     createKpiCard(
       'Tổng người truy cập',
       formatNumber(s.totalVisitors),
@@ -368,6 +436,11 @@ function renderDashboard(root: HTMLElement): void {
       `${formatNumber(s.openedLastHour)} lượt trong 1 giờ qua`,
     ),
     createKpiCard(
+      'Tổng hồi âm',
+      formatNumber(s.totalReplies),
+      `${formatNumber(s.replies24h)} hồi âm 24h · ${formatNumber(s.repliedWishes)} thư có hồi âm`,
+    ),
+    createKpiCard(
       'Báo cáo & đang ẩn',
       formatNumber(s.reportedWishes),
       `${formatNumber(s.totalReports)} lượt báo cáo · ${formatNumber(s.hiddenWishes)} thư ẩn`,
@@ -381,6 +454,7 @@ function renderDashboard(root: HTMLElement): void {
   charts.append(
     createBarChart('Thư mới gửi (7 ngày gần nhất)', data.daily, (d) => d.wishesSent),
     createBarChart('Người truy cập mới (7 ngày gần nhất)', data.daily, (d) => d.newVisitors, true),
+    createBarChart('Hồi âm mới (7 ngày gần nhất)', data.daily, (d) => d.repliesSent, true),
   );
   shell.append(charts);
 
@@ -430,7 +504,7 @@ function renderDashboard(root: HTMLElement): void {
     const table = el('table', 'wish-table');
     const thead = el('thead');
     const headRow = el('tr');
-    for (const col of ['Thời gian', 'Nội dung', 'Trạng thái', 'Đã mở', 'Báo cáo', 'Thao tác']) {
+    for (const col of ['Thời gian', 'Nội dung', 'Trạng thái', 'Đã mở', 'Hồi âm', 'Báo cáo', 'Thao tác']) {
       headRow.append(el('th', undefined, col));
     }
     thead.append(headRow);
@@ -444,6 +518,34 @@ function renderDashboard(root: HTMLElement): void {
   }
 
   shell.append(historyPanel);
+
+  // Replies panel
+  const repliesPanel = el('section', 'panel panel--spaced');
+  repliesPanel.append(
+    el('h2', 'panel__title', `Chi tiết hồi âm (${formatNumber(data.replies.length)} kết quả)`),
+  );
+
+  if (data.replies.length === 0) {
+    repliesPanel.append(el('p', 'empty-state', 'Chưa có hồi âm nào khớp bộ lọc.'));
+  } else {
+    const replyTableWrap = el('div', 'table-wrap');
+    const replyTable = el('table', 'wish-table');
+    const replyHead = el('thead');
+    const replyHeadRow = el('tr');
+    for (const col of ['Thời gian', 'Nội dung hồi âm', 'Trả lời cho thư', 'Thao tác']) {
+      replyHeadRow.append(el('th', undefined, col));
+    }
+    replyHead.append(replyHeadRow);
+    const replyBody = el('tbody');
+    for (const reply of data.replies) {
+      replyBody.append(createReplyRow(reply, root));
+    }
+    replyTable.append(replyHead, replyBody);
+    replyTableWrap.append(replyTable);
+    repliesPanel.append(replyTableWrap);
+  }
+
+  shell.append(repliesPanel);
   root.replaceChildren(shell);
 }
 

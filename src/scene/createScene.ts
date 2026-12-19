@@ -1,7 +1,21 @@
 import * as THREE from 'three';
-import type { IntroConfig, Palette, Range, SceneConfig, SceneHandle, SceneObject } from '../types';
+import { DEFAULT_TREE_DECOR } from '../config/constants';
+import type {
+  BackgroundStyle,
+  IntroConfig,
+  Palette,
+  Range,
+  RingStyle,
+  SceneConfig,
+  SceneHandle,
+  SceneObject,
+  TopperStyle,
+  TreeDecor,
+} from '../types';
 import { progressIn } from '../utils/math';
 import { createLights } from './lights';
+import { Backdrop } from './objects/Backdrop';
+import { Charms } from './objects/Charms';
 import { Garland } from './objects/Garland';
 import { Gifts } from './objects/Gifts';
 import { GroundRing } from './objects/GroundRing';
@@ -23,6 +37,7 @@ function createIntroSteps(
     tree: SceneObject;
     star: SceneObject;
     ornaments: SceneObject;
+    charms: SceneObject;
     garland: SceneObject;
     gifts: SceneObject;
     ring: SceneObject;
@@ -39,6 +54,7 @@ function createIntroSteps(
     { object: objects.garland, window: [intro.tiers[0], intro.garland[1]] },
     { object: objects.star, window: intro.star },
     { object: objects.ornaments, window: intro.ornaments },
+    { object: objects.charms, window: intro.ornaments },
   ];
 }
 
@@ -50,15 +66,17 @@ export function createScene(config: SceneConfig, playIntro: boolean): SceneHandl
   const tree = new Tree(config.tree, palette);
   const star = new Star(config.star, palette, tree.maxY);
   const ornaments = new Ornaments(config.ornaments, palette, tree);
+  const charms = new Charms(palette, tree);
   const garland = new Garland(config.garland, palette, tree);
   const gifts = new Gifts(config.gifts, palette);
   const ring = new GroundRing(config.groundRing, palette);
   const starfield = new Starfield(config.starfield);
+  const backdrop = new Backdrop('night');
   // Không intro nghĩa là người dùng giảm chuyển động: khi đó không có tuyết rơi.
   const snow = new Snow(config.snow, playIntro);
 
-  const treeParts: SceneObject[] = [tree, star, ornaments, garland, gifts];
-  const independent: SceneObject[] = [ring, starfield, snow];
+  const treeParts: SceneObject[] = [tree, star, ornaments, charms, garland, gifts];
+  const independent: SceneObject[] = [backdrop, ring, starfield, snow];
   const allObjects = [...treeParts, ...independent];
   const lights = createLights(config.lights);
 
@@ -70,6 +88,7 @@ export function createScene(config: SceneConfig, playIntro: boolean): SceneHandl
     tree,
     star,
     ornaments,
+    charms,
     garland,
     gifts,
     ring,
@@ -79,9 +98,31 @@ export function createScene(config: SceneConfig, playIntro: boolean): SceneHandl
   let introElapsed = 0;
   let introActive = playIntro;
   let rotationEnabled = config.rotationEnabled;
+  let rotationSpeed = config.rotationSpeed;
+  let decor: TreeDecor = { ...DEFAULT_TREE_DECOR };
+
+  function applyDecorMask(): void {
+    charms.setDecor(decor);
+    if (introActive) {
+      if (!decor.star) star.object3d.visible = false;
+      if (!decor.ornaments) ornaments.object3d.visible = false;
+      if (!decor.garland) garland.object3d.visible = false;
+      if (!decor.gifts) gifts.object3d.visible = false;
+      if (!decor.ring) ring.object3d.visible = false;
+      if (!decor.snow) snow.object3d.visible = false;
+      return;
+    }
+    star.object3d.visible = decor.star;
+    ornaments.object3d.visible = decor.ornaments;
+    garland.object3d.visible = decor.garland;
+    gifts.object3d.visible = decor.gifts;
+    ring.object3d.visible = decor.ring;
+    snow.object3d.visible = decor.snow;
+  }
 
   function applyReveal(time: number): void {
     steps.forEach((step) => step.object.reveal?.(progressIn(time, step.window[0], step.window[1])));
+    applyDecorMask();
   }
 
   if (introActive) applyReveal(0);
@@ -94,15 +135,32 @@ export function createScene(config: SceneConfig, playIntro: boolean): SceneHandl
         applyReveal(introElapsed);
         // Lần gọi cuối đã đưa mọi progress về 1; sau đó không gọi reveal nữa.
         introActive = introElapsed < intro.duration;
+        if (!introActive) applyDecorMask();
       }
-      if (rotationEnabled) treeGroup.rotation.y += config.rotationSpeed * delta;
+      if (rotationEnabled) treeGroup.rotation.y += rotationSpeed * delta;
       allObjects.forEach((item) => item.update(delta));
     },
     setPalette(next: Palette): void {
       allObjects.forEach((item) => item.setPalette?.(next));
     },
+    setDecor(next: TreeDecor): void {
+      decor = { ...next };
+      applyDecorMask();
+    },
+    setRotationSpeed(speed: number): void {
+      rotationSpeed = Math.max(0, Math.min(1.5, speed));
+    },
     setRotationEnabled(enabled: boolean): void {
       rotationEnabled = enabled;
+    },
+    setTopperStyle(style: TopperStyle): void {
+      star.setStyle(style);
+    },
+    setBackgroundStyle(style: BackgroundStyle): void {
+      backdrop.setStyle(style);
+    },
+    setRingStyle(style: RingStyle): void {
+      ring.setStyle(style);
     },
     dispose(): void {
       allObjects.forEach((item) => item.dispose());

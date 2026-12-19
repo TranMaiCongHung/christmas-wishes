@@ -48,8 +48,8 @@ describe('POST heartbeat', () => {
 
   it('drops clients older than the window and deletes their rows', async () => {
     await beat(ALICE, '1.1.1.1');
-    expect((await stats(await beat(BOB, '2.2.2.2', T0 + 74_000))).online).toBe(2);
-    expect((await stats(await beat(BOB, '2.2.2.2', T0 + 76_000))).online).toBe(1);
+    expect((await stats(await beat(BOB, '2.2.2.2', T0 + 134_000))).online).toBe(2);
+    expect((await stats(await beat(BOB, '2.2.2.2', T0 + 136_000))).online).toBe(1);
     const row = sqlite.prepare('SELECT COUNT(*) AS n FROM presence').get() as { n: number };
     expect(Number(row.n)).toBe(1);
   });

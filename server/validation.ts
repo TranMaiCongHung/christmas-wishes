@@ -9,6 +9,10 @@ export interface ValidWish {
   readonly turnstileToken: string;
 }
 
+export interface ValidReply {
+  readonly content: string;
+}
+
 const invalid = (code: string, message: string): HttpError => new HttpError(400, code, message);
 
 function optionalString(value: unknown): string {
@@ -43,4 +47,18 @@ export function parseNewWish(body: unknown): ValidWish {
   checkModeration(content);
   checkModeration(author);
   return { content, author: author || null, turnstileToken };
+}
+
+export function parseNewReply(body: unknown): ValidReply {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw invalid('bad_json', ERROR_MESSAGES.badJson);
+  }
+  const fields = body as Record<string, unknown>;
+  const content = sanitizeText(optionalString(fields.content));
+  if (!content) throw invalid('reply_required', ERROR_MESSAGES.replyRequired);
+  if (codePointLength(content) > WISH_LIMITS.replyMax) {
+    throw invalid('reply_too_long', ERROR_MESSAGES.replyTooLong);
+  }
+  checkModeration(content);
+  return { content };
 }

@@ -1,10 +1,25 @@
-import { CLIENT_ID_HEADER, type ApiErrorBody, type NewWishBody, type Wish } from '../../shared/wish';
+import {
+  CLIENT_ID_HEADER,
+  type ApiErrorBody,
+  type MyWishWithReplies,
+  type NewReplyBody,
+  type NewWishBody,
+  type Wish,
+  type WishReply,
+} from '../../shared/wish';
 import type { SiteStats } from '../../shared/stats';
 import { WISH_CONFIG } from '../config/constants';
 import type { WishApi } from '../types';
 
 /** Lỗi có thông báo tiếng Việt hiển thị được cho người dùng. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
 
 export function createWishApi(clientId: string, networkMessage: string): WishApi {
   async function request<T>(path: string, init: RequestInit): Promise<T> {
@@ -23,7 +38,8 @@ export function createWishApi(clientId: string, networkMessage: string): WishApi
       throw new ApiError(networkMessage);
     }
     if (!response.ok) {
-      throw new ApiError((body as Partial<ApiErrorBody> | null)?.error?.message ?? networkMessage);
+      const err = (body as Partial<ApiErrorBody> | null)?.error;
+      throw new ApiError(err?.message ?? networkMessage, err?.code);
     }
     return body as T;
   }
@@ -34,11 +50,32 @@ export function createWishApi(clientId: string, networkMessage: string): WishApi
       if (body.wish === undefined) throw new ApiError(networkMessage);
       return body.wish;
     },
+    async fetchMine() {
+      const body = await request<{ wishes?: unknown }>('/wishes/mine', { method: 'GET' });
+      if (!Array.isArray(body.wishes)) throw new ApiError(networkMessage);
+      return body.wishes as MyWishWithReplies[];
+    },
     async send(wish: NewWishBody) {
       await request('/wishes', { method: 'POST', body: JSON.stringify(wish) });
     },
     async report(id: string) {
       await request(`/wishes/${encodeURIComponent(id)}/report`, { method: 'POST' });
+    },
+    async reply(id: string, body: NewReplyBody) {
+      const response = await request<{ reply?: Partial<WishReply> }>(
+        `/wishes/${encodeURIComponent(id)}/reply`,
+        { method: 'POST', body: JSON.stringify(body) },
+      );
+      const reply = response.reply;
+      if (
+        !reply ||
+        typeof reply.id !== 'string' ||
+        typeof reply.content !== 'string' ||
+        typeof reply.createdAt !== 'number'
+      ) {
+        throw new ApiError(networkMessage);
+      }
+      return { id: reply.id, content: reply.content, createdAt: reply.createdAt };
     },
     async heartbeat() {
       const body = await request<Partial<SiteStats>>('/stats/heartbeat', { method: 'POST' });

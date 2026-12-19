@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { SiteStats } from '../../shared/stats';
-import type { NewWishBody, Wish } from '../../shared/wish';
+import type { MyWishWithReplies, NewReplyBody, NewWishBody, Wish, WishReply } from '../../shared/wish';
 
 /** Bảng màu cho toàn bộ cảnh (mã màu hex dạng sRGB). */
 export interface Palette {
@@ -317,11 +317,63 @@ export interface SceneConfig {
   readonly lights: LightsConfig;
 }
 
+export interface TreeDecor {
+  readonly star: boolean;
+  readonly ornaments: boolean;
+  readonly garland: boolean;
+  readonly gifts: boolean;
+  readonly ring: boolean;
+  readonly snow: boolean;
+  readonly bears: boolean;
+  readonly miniStars: boolean;
+  readonly stickers: boolean;
+  readonly candyCanes: boolean;
+  readonly bows: boolean;
+}
+
+export interface CustomTreeColors {
+  readonly foliage: string;
+  readonly star: string;
+  readonly ornaments: string;
+  readonly lights: string;
+  readonly ring: string;
+  readonly gifts: string;
+}
+
+export type TopperStyle = 'star' | 'santa-hat' | 'bow' | 'snowflake' | 'crown' | 'heart' | 'moon';
+export type BackgroundStyle =
+  | 'night'
+  | 'aurora'
+  | 'midnight'
+  | 'warm-hearth'
+  | 'twilight'
+  | 'galaxy'
+  | 'forest-mist'
+  | 'candy-sky'
+  | 'frost-dawn';
+export type RingStyle = 'mandala' | 'snowflake' | 'starburst' | 'waves' | 'compass' | 'hearts' | 'orbit';
+
+export interface TreeStyleState {
+  readonly presetName: string | null;
+  readonly colors: CustomTreeColors;
+  readonly decor: TreeDecor;
+  readonly rotationSpeed: number;
+  readonly brightness: number;
+  readonly topper: TopperStyle;
+  readonly background: BackgroundStyle;
+  readonly ringStyle: RingStyle;
+}
+
 export interface SceneHandle {
   readonly scene: THREE.Scene;
   update(delta: number): void;
   setPalette(palette: Palette): void;
+  setDecor(decor: TreeDecor): void;
+  setRotationSpeed(speed: number): void;
   setRotationEnabled(enabled: boolean): void;
+  setTopperStyle(style: TopperStyle): void;
+  setBackgroundStyle(style: BackgroundStyle): void;
+  setRingStyle(style: RingStyle): void;
   dispose(): void;
 }
 
@@ -399,7 +451,9 @@ export interface GreetingConfig {
 
 export interface ControlsLabels {
   readonly rotation: string;
-  readonly palette: string;
+  readonly capture: string;
+  readonly photoHint: string;
+  readonly customize: string;
   readonly on: string;
   readonly off: string;
 }
@@ -408,10 +462,9 @@ export interface ControlsParams {
   readonly container: HTMLElement;
   readonly labels: ControlsLabels;
   readonly rotationEnabled: boolean;
-  readonly paletteName: string;
   readonly onToggleRotation: (enabled: boolean) => void;
-  /** Chuyển bảng màu và trả về tên bảng màu mới. */
-  readonly onCyclePalette: () => string;
+  readonly onEnterPhotoMode: () => void;
+  readonly onToggleCustomize: () => void;
 }
 
 export type CountdownState =
@@ -443,13 +496,17 @@ export interface KeyValueStore {
 /** Các hàm ném ApiError (kèm thông báo tiếng Việt) khi thất bại. */
 export interface WishApi {
   fetchRandom(): Promise<Wish | null>;
+  fetchMine(): Promise<readonly MyWishWithReplies[]>;
   send(body: NewWishBody): Promise<void>;
   report(id: string): Promise<void>;
+  reply(id: string, body: NewReplyBody): Promise<WishReply>;
   heartbeat(): Promise<SiteStats>;
 }
 
 export type DailyWishState =
-  { readonly kind: 'wish'; readonly wish: Wish } | { readonly kind: 'empty' } | { readonly kind: 'reported' };
+  | { readonly kind: 'wish'; readonly wish: Wish; readonly reply?: string }
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'reported' };
 
 /** Callback để bảng thống kê làm mới sau các hành động của người dùng. */
 export interface WishPanelCallbacks {
@@ -482,11 +539,27 @@ export interface WishLabels {
   readonly anonymous: string;
   readonly empty: string;
   readonly reported: string;
+  readonly cooldownNote: string;
   readonly retry: string;
   readonly report: string;
   readonly reporting: string;
+  readonly replyButton: string;
+  readonly replyLabel: string;
+  readonly replySubmit: string;
+  readonly replySending: string;
+  readonly replyCancel: string;
+  readonly replySentLabel: string;
+  readonly replyRequired: string;
+  readonly replyTooLong: string;
   readonly sendButton: string;
   readonly sendTitle: string;
+  readonly inboxButton: string;
+  readonly inboxTitle: string;
+  readonly inboxSalutation: string;
+  readonly inboxLoading: string;
+  readonly inboxEmpty: string;
+  readonly inboxNoReplies: string;
+  readonly inboxReplyPrefix: string;
   readonly contentLabel: string;
   readonly authorLabel: string;
   readonly submit: string;

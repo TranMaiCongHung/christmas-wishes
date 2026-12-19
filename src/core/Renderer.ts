@@ -63,6 +63,13 @@ export class Renderer {
     this.frameCamera(this.camera, this.config.camera);
   }
 
+  /** Điều chỉnh độ phơi sáng và cường độ loá (bloom) theo độ sáng người dùng chọn (0.45..1.4). */
+  setBrightness(value: number): void {
+    const next = clamp(value, 0.45, 1.4);
+    this.webgl.toneMappingExposure = next;
+    this.bloomPass.strength = this.config.bloom.strength * clamp((next - 0.35) / 0.65, 0.15, 1.45);
+  }
+
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
     window.clearTimeout(this.resizeTimer);
@@ -121,7 +128,8 @@ export class Renderer {
     // View offset dương dịch khung nhìn sang phải/xuống dưới, nên nội dung trượt sang trái/lên trên.
     const landscape = camera.aspect >= 1;
     const offsetX = landscape ? t * cfg.scroll.shiftX * width : 0;
-    const offsetY = landscape ? 0 : t * cfg.scroll.shiftY * height;
+    // Màn dọc ở màn đầu: hạ nhẹ cây xuống dưới để tiêu đề & đếm ngược không đè lên ngôi sao.
+    const offsetY = landscape ? 0 : lerp(-0.075, cfg.scroll.shiftY, t) * height;
     if (offsetX === 0 && offsetY === 0) camera.clearViewOffset();
     else camera.setViewOffset(width, height, offsetX, offsetY, width, height);
     camera.updateProjectionMatrix();

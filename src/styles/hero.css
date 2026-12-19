@@ -7,9 +7,9 @@
   position: fixed;
   z-index: 1;
   /* Ngang tầm đỉnh cây; dùng chung mốc với đếm ngược bên phải. */
-  top: 10%;
-  left: 3%;
-  width: 29%;
+  top: 13%;
+  left: 3.5%;
+  width: 31%;
   text-align: left;
   color: #fff1cf;
   text-shadow:
@@ -23,16 +23,16 @@
 
 .hero__title {
   margin: 0;
-  font-size: clamp(1.4rem, 2.8vw, 4.5rem);
+  font-size: clamp(2rem, 3.6vw, 5.2rem);
   line-height: 1.2;
   text-wrap: balance;
 }
 
 .hero__description {
-  margin-top: 0.8em;
-  font-size: clamp(0.8rem, 1.25vw, 1.9rem);
-  line-height: 1.55;
-  opacity: 0.85;
+  margin-top: 0.85em;
+  font-size: clamp(0.98rem, 1.45vw, 2.1rem);
+  line-height: 1.65;
+  opacity: 0.9;
 }
 
 .is-past-hero .hero {
@@ -45,10 +45,10 @@
 
 .countdown {
   position: absolute;
-  top: 10%;
-  left: 68%;
-  right: 3%;
-  font-size: clamp(1.6rem, 4.2vw, 7rem);
+  top: 13%;
+  left: 65%;
+  right: 3.5%;
+  font-size: clamp(2rem, 4.9vw, 7.6rem);
   transform-origin: top center;
   transition:
     top 0.6s ease,
@@ -65,8 +65,8 @@
 }
 
 .countdown__heading {
-  font-size: max(0.75rem, 0.28em);
-  opacity: 0.8;
+  font-size: max(1rem, 0.3em);
+  opacity: 0.85;
   transition: font-size 0.6s ease;
 }
 
@@ -93,8 +93,8 @@
 }
 
 .countdown__label {
-  font-size: max(0.7rem, 0.24em);
-  opacity: 0.7;
+  font-size: max(0.85rem, 0.25em);
+  opacity: 0.75;
   transition: font-size 0.6s ease;
 }
 
@@ -146,10 +146,10 @@
   }
 }
 
-/* Màn dọc: giới thiệu và đếm ngược xếp chồng ở đỉnh, đè lên cây. */
+/* Màn dọc: giới thiệu và đếm ngược xếp gọn ở vùng trời phía trên ngôi sao. */
 @media (max-aspect-ratio: 1/1) {
   .hero {
-    top: max(0.75rem, env(safe-area-inset-top));
+    top: max(0.5rem, env(safe-area-inset-top));
     left: max(0.75rem, env(safe-area-inset-left));
     right: max(0.75rem, env(safe-area-inset-right));
     width: auto;
@@ -158,20 +158,20 @@
   }
 
   .hero__title {
-    font-size: clamp(1.4rem, 6.5vw, 3.2rem);
+    font-size: clamp(1.25rem, 5.6vw, 2.2rem);
   }
 
   .hero__description {
-    margin-top: 0.4em;
-    font-size: clamp(0.8rem, 3.4vw, 1.3rem);
-    line-height: 1.45;
+    margin-top: 0.25em;
+    font-size: clamp(0.74rem, 3.1vw, 0.96rem);
+    line-height: 1.38;
   }
 
   .countdown,
   .is-past-hero .countdown {
     left: max(0.75rem, env(safe-area-inset-left));
     right: max(0.75rem, env(safe-area-inset-right));
-    font-size: clamp(1.6rem, 8vw, 3.5rem);
+    font-size: clamp(1.3rem, 6.2vw, 2.2rem);
     transform: none;
     text-shadow:
       0 0 4px #000,
@@ -179,11 +179,11 @@
   }
 
   .countdown {
-    top: clamp(10rem, 24vh, 17rem);
+    top: calc(clamp(5.6rem, 13.5vh, 7.2rem) + env(safe-area-inset-top));
   }
 
   .is-past-hero .countdown {
-    top: max(0.75rem, env(safe-area-inset-top));
+    top: max(0.5rem, env(safe-area-inset-top));
   }
 
   .countdown--christmas .countdown__heading {
@@ -191,27 +191,32 @@
   }
 }
 
-/* Điện thoại rất hẹp (<= 400px): thu nhỏ tiêu đề và mô tả cho gọn. */
+/* Điện thoại rất hẹp (<= 400px): thu nhỏ tiêu đề, mô tả và đếm ngược cho gọn. */
 @media (max-aspect-ratio: 1/1) and (max-width: 400px) {
   .hero__title {
-    font-size: clamp(1.3rem, 6vw, 1.85rem);
+    font-size: clamp(1.15rem, 5.4vw, 1.55rem);
   }
 
   .hero__description {
-    font-size: clamp(0.78rem, 3.2vw, 0.92rem);
-    line-height: 1.4;
+    font-size: clamp(0.7rem, 3vw, 0.84rem);
+    line-height: 1.35;
+  }
+
+  .countdown {
+    top: calc(clamp(5.3rem, 14vh, 6.8rem) + env(safe-area-inset-top));
+    font-size: clamp(1.2rem, 6vw, 1.85rem);
   }
 }
 
 /* Điện thoại dọc màn thấp (vd. 320x568, 360x640, 375x667): tránh mô tả đè lên đếm ngược. */
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
   .countdown {
-    top: clamp(8.75rem, 23vh, 11.5rem);
-    font-size: clamp(1.45rem, 7.5vw, 2.4rem);
+    top: calc(clamp(5.1rem, 14vh, 6.4rem) + env(safe-area-inset-top));
+    font-size: clamp(1.15rem, 5.8vw, 1.75rem);
   }
 
   .is-past-hero .countdown {
-    font-size: clamp(1.35rem, 6.5vw, 2rem);
+    font-size: clamp(1.15rem, 5.5vw, 1.65rem);
   }
 }
 

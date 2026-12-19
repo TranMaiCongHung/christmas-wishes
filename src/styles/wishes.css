@@ -30,12 +30,12 @@
   bottom: 3.5rem;
 }
 
-/* Ẩn ở màn đầu; khi cuộn xuống hiện ở nửa phải, ngay dưới lời chúc. */
+/* Ẩn ở màn đầu; khi cuộn xuống hiện thành 2 hàng: hàng 1 nút nhận thư, hàng 2 hai nút còn lại. */
 .wish-actions {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: start;
   gap: 0.5rem;
   opacity: 0;
   visibility: hidden;
@@ -44,6 +44,11 @@
     opacity 0.35s,
     transform 0.35s,
     visibility 0s 0.35s;
+}
+
+.wish-actions .wish-button:first-child {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .is-scrolled .wish-actions {
@@ -133,6 +138,16 @@
 
 /* Màn dọc: lời chúc và hai nút xếp ở nửa dưới. */
 @media (max-aspect-ratio: 1/1) {
+  .scroll-hint__button {
+    gap: 0.3rem;
+  }
+
+  .scroll-hint__mouse {
+    width: 1.25em;
+    height: 1.95em;
+    border-width: 1.5px;
+  }
+
   /* Lời chúc nằm đè lên tán cây: thêm viền tối để dễ đọc. */
   .greeting {
     /* Chừa chỗ cho bảng số liệu ở góc trái dưới. */
@@ -162,6 +177,10 @@
 
   .wish-actions {
     justify-content: center;
+  }
+
+  .wish-actions .wish-button:first-child {
+    justify-self: center;
   }
 
   /* Có tờ thư: nút gọn lại, chữ không xuống dòng (hai hàng cũng được nếu hẹp). */
@@ -221,6 +240,181 @@
   margin-right: 0.4rem;
 }
 
+.wish-button__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  margin-left: 0.45rem;
+  padding: 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff6e0;
+  background: #b3202a;
+  border: 1px solid #ffd878;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.wish-button__badge[hidden] {
+  display: none;
+}
+
+.wish-inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.wish-inbox__summary {
+  margin: 0;
+  font-size: 0.78rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: #6b5638;
+}
+
+.wish-inbox__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.wish-inbox__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  font-family: inherit;
+  text-align: left;
+  color: #3b2a17;
+  background: rgba(163, 32, 31, 0.05);
+  border: 1px solid rgba(163, 32, 31, 0.22);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.wish-inbox__card:hover,
+.wish-inbox__card:focus-visible {
+  background: rgba(163, 32, 31, 0.1);
+  border-color: rgba(163, 32, 31, 0.45);
+}
+
+.wish-inbox__card--has-reply {
+  background: rgba(31, 107, 58, 0.08);
+  border-color: rgba(31, 107, 58, 0.3);
+  border-left: 3px solid #1f6b3a;
+}
+
+.wish-inbox__card--has-reply:hover,
+.wish-inbox__card--has-reply:focus-visible {
+  background: rgba(31, 107, 58, 0.14);
+  border-color: #1f6b3a;
+}
+
+.wish-inbox__card-preview {
+  font-size: 0.92rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wish-inbox__card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+.wish-inbox__card-time {
+  font-style: italic;
+  color: #6b5638;
+}
+
+.wish-inbox__card-badge {
+  font-weight: 600;
+  color: #1f5a33;
+  white-space: nowrap;
+}
+
+.wish-inbox__card-badge--empty {
+  font-weight: 400;
+  font-style: italic;
+  color: #6b5638;
+}
+
+.wish-inbox__back {
+  align-self: flex-start;
+  margin-bottom: 0.25rem;
+  color: #a3201f;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.wish-inbox__empty,
+.wish-inbox__none {
+  margin: 0;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: #6b5638;
+}
+
+.wish-inbox__item {
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(163, 32, 31, 0.16);
+}
+
+.wish-inbox__item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.wish-inbox__wish {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: #3b2a17;
+  overflow-wrap: anywhere;
+}
+
+.wish-inbox__meta {
+  margin: 0.15rem 0 0.35rem;
+  font-size: 0.78rem;
+  font-style: italic;
+  color: #6b5638;
+}
+
+.wish-inbox__reply {
+  margin-top: 0.4rem;
+  padding: 0.35rem 0 0.25rem 0.65rem;
+  border-left: 2px solid #1f6b3a;
+}
+
+.wish-inbox__reply-meta {
+  margin: 0;
+  font-size: 0.76rem;
+  font-style: italic;
+  color: #1f5a33;
+}
+
+.wish-inbox__reply-text {
+  margin: 0.1rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #2f2010;
+  overflow-wrap: anywhere;
+}
+
 /* Màn ngang thấp (điện thoại xoay ngang): thu chữ, hai nút nằm cuối cột phải. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .wish-column {
@@ -239,6 +433,7 @@
 
   /* Có tờ thư: hai nút luôn một hàng, co lại và cắt chữ nếu thiếu chỗ. */
   .is-scrolled.has-letter .wish-actions {
+    display: flex;
     flex-wrap: nowrap;
   }
 
@@ -290,8 +485,8 @@
   padding: var(--line) 1.5rem var(--line);
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* Các font này có đủ dấu tiếng Việt (Georgia thiếu một số chữ như "ắ"). */
-  font-family: 'Palatino Linotype', 'Times New Roman', serif;
+  font-family: 'Lexend', sans-serif;
+  font-optical-sizing: auto;
   font-size: 1rem;
   line-height: var(--line);
   text-align: left;
@@ -529,9 +724,93 @@
   overflow-wrap: anywhere;
 }
 
-.wish .letter__action--quiet {
-  align-self: flex-start;
+.wish__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin-top: var(--line);
+}
+
+.wish__actions .letter__action--quiet {
+  margin-top: 0;
+}
+
+.letter__action--reply {
+  min-height: 2.15rem;
+  padding: 0.25rem 1rem;
+  font-size: 0.9rem;
+  color: #1f5a33;
+  border-color: #1f5a33;
+}
+
+.letter__action--reply:hover,
+.letter__action--reply:focus-visible {
+  background: rgba(31, 107, 58, 0.1);
+}
+
+.wish__reply-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: calc(var(--line) * 0.5);
+  padding-top: calc(var(--line) * 0.5);
+  border-top: 1px dashed rgba(163, 32, 31, 0.35);
+}
+
+.wish__reply-form textarea.wish-field__control {
+  min-height: calc(var(--line) * 2);
+}
+
+.wish__reply-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.letter__action--reply-send {
+  min-height: 2.2rem;
+  padding: 0.25rem 1.2rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #fff1de;
+  background: linear-gradient(180deg, #2f8a4f, #1f5a33);
+  border: 1.5px solid #174326;
+}
+
+.letter__action--reply-send:hover,
+.letter__action--reply-send:focus-visible {
+  filter: brightness(1.06);
+}
+
+.wish__reply-sent {
+  margin-top: calc(var(--line) * 0.5);
+  padding: 0.4rem 0 0.25rem 0.75rem;
+  border-left: 2px solid #1f6b3a;
+}
+
+.wish__reply-sent-label {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #1f5a33;
+  font-style: italic;
+}
+
+.wish__reply-sent-text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: var(--line);
+  overflow-wrap: anywhere;
+}
+
+.wish__note {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: #6b5638;
 }
 
 .wish-form {
@@ -691,6 +970,16 @@ input.wish-field__control:focus {
   .is-scrolled.has-letter .wish-column {
     top: calc(0.5rem + env(safe-area-inset-top));
     bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .wish__reply-form {
+    gap: 0.25rem;
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
+  }
+
+  .wish__reply-form textarea.wish-field__control {
+    min-height: calc(var(--line) * 1.5);
   }
 }
 

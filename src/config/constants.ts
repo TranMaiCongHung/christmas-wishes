@@ -9,6 +9,7 @@ import type {
   RendererConfig,
   SceneConfig,
   StatsLabels,
+  TreeDecor,
   WishLabels,
 } from '../types';
 
@@ -53,9 +54,90 @@ export const PALETTES: readonly Palette[] = [
     gifts: [0x3e2a70, 0x5a5a70, 0x70355f, 0x2c387a],
     ribbon: 0xa8a8c0,
   },
+  {
+    name: 'băng-tuyết',
+    foliageDark: 0x0c2e47,
+    foliageLight: 0x68c4e8,
+    trunk: 0x6c7a89,
+    star: 0xe8f9ff,
+    ornaments: [0x9ee8ff, 0x9ee8ff, 0xffffff, 0xffffff, 0x5bb8ff, 0xd8f3ff],
+    lights: [0xffffff, 0x9be7ff, 0xc8f0ff],
+    garland: [0xdff8ff, 0x7fd8ff, 0xffffff],
+    ring: 0x8ad8ff,
+    gifts: [0x1d4f7a, 0x4b7ea8, 0x2c6e7f, 0x6c8ca8],
+    ribbon: 0xd8f3ff,
+  },
+  {
+    name: 'hồng-đào',
+    foliageDark: 0x4a1630,
+    foliageLight: 0xf28db2,
+    trunk: 0x8c6870,
+    star: 0xffe3a8,
+    ornaments: [0xff77a9, 0xff77a9, 0xffb3d1, 0xfff0f5, 0xffd27d, 0xff9ec4],
+    lights: [0xfff0f6, 0xffb8d4, 0xffe4b5],
+    garland: [0xffc2dc, 0xfff0f5, 0xffd27d],
+    ring: 0xffa6c9,
+    gifts: [0x8c2952, 0xb85c7e, 0x9e6b58, 0x6e3a5c],
+    ribbon: 0xffe0a3,
+  },
+  {
+    name: 'vàng-hoàng-kim',
+    foliageDark: 0x262b12,
+    foliageLight: 0x8f8a36,
+    trunk: 0x7a6240,
+    star: 0xffe680,
+    ornaments: [0xffd24a, 0xffd24a, 0xfff2c2, 0xffb830, 0xffe082, 0xffffff],
+    lights: [0xfff4c2, 0xffd24a, 0xffffff],
+    garland: [0xffd85a, 0xfff6d6, 0xf2a922],
+    ring: 0xffd24a,
+    gifts: [0x6e4e16, 0x8f6b24, 0x4a3b1c, 0x7a5c2e],
+    ribbon: 0xfff0b3,
+  },
+  {
+    name: 'bắc-cực-quang',
+    foliageDark: 0x092c38,
+    foliageLight: 0x22a89a,
+    trunk: 0x4d5d6b,
+    star: 0xa8fff0,
+    ornaments: [0x40ffb8, 0x40ffb8, 0x5ce1ff, 0xb57aff, 0xb57aff, 0x80ffe4],
+    lights: [0x66ffd1, 0x7ae8ff, 0xc28cff],
+    garland: [0x40ffb8, 0x66d9ff, 0xb57aff],
+    ring: 0x52f2d2,
+    gifts: [0x144d5c, 0x3b286e, 0x185c4f, 0x264878],
+    ribbon: 0x9cf7e4,
+  },
+  {
+    name: 'kẹo-ngọt',
+    foliageDark: 0x12473b,
+    foliageLight: 0x63c7a8,
+    trunk: 0x8a6d5c,
+    star: 0xffe070,
+    ornaments: [0xff334b, 0xff334b, 0xffffff, 0xffffff, 0xff7088, 0x80ffd4],
+    lights: [0xff4d63, 0xffffff, 0x7affd4],
+    garland: [0xff3b52, 0xffffff, 0xff3b52],
+    ring: 0xff667a,
+    gifts: [0x9c1e2e, 0x247563, 0xa84a5c, 0x6b7a75],
+    ribbon: 0xfff5f5,
+  },
 ];
 
 export const DEFAULT_PALETTE: Palette = PALETTES[0];
+
+export const DEFAULT_TREE_DECOR: TreeDecor = {
+  star: true,
+  ornaments: true,
+  garland: true,
+  gifts: true,
+  ring: true,
+  snow: true,
+  bears: true,
+  miniStars: true,
+  stickers: true,
+  candyCanes: true,
+  bows: true,
+};
+
+export const TREE_STYLE_STORAGE_KEY = 'xmas.treeStyle';
 
 const POP_OVERSHOOT = 1.7;
 
@@ -297,7 +379,7 @@ export const RENDERER_CONFIG: RendererConfig = {
 export const HERO_CONTENT: HeroContent = {
   title: 'Trạm Thư Giáng Sinh',
   description:
-    'Nơi những người lạ gửi cho nhau lời chúc ấm áp. Mỗi ngày bạn nhận một lá thư, và có thể viết một lời gửi tới ai đó đang cần.',
+    'Một góc nhỏ bình yên giữa mùa đông lạnh, nơi những người xa lạ gửi nhau chút ấm áp. Cứ mỗi 3 tiếng, bạn lại có thể mở một lá thư mang theo lời chúc dịu dàng — và để lại đôi dòng gửi đến ai đó đang cần một niềm vui nhỏ.',
 };
 
 export const GREETING_CONFIG: GreetingConfig = {
@@ -312,7 +394,9 @@ export const GREETING_CONFIG: GreetingConfig = {
 
 export const CONTROLS_LABELS: ControlsLabels = {
   rotation: 'Xoay',
-  palette: 'Màu',
+  capture: 'Chụp ảnh',
+  photoHint: 'Chạm vào màn hình để hiện lại giao diện',
+  customize: 'Trang trí',
   on: 'bật',
   off: 'tắt',
 };
@@ -330,8 +414,10 @@ export const COUNTDOWN_LABELS: CountdownLabels = {
 export const WISH_CONFIG = {
   apiBase: '/api',
   requestTimeoutMs: 10_000,
-  /** Chu kỳ gửi heartbeat và làm mới số liệu. */
-  statsIntervalMs: 30_000,
+  /** Chu kỳ gửi heartbeat và làm mới số liệu (60 giây để tiết kiệm quota D1). */
+  statsIntervalMs: 60_000,
+  /** Khoảng chờ giữa hai lần mở lá thư ngẫu nhiên mới (3 tiếng). */
+  wishCooldownMs: 3 * 60 * 60 * 1000,
   dailyStorageKey: 'xmas.dailyWish',
   clientIdStorageKey: 'xmas.clientId',
   turnstileScriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
@@ -349,18 +435,34 @@ export const STATS_LABELS: StatsLabels = {
 export const WISH_LABELS: WishLabels = {
   close: 'Đóng',
   receiveButton: 'Có người lạ gửi bạn lời chúc',
-  receiveTitle: 'Lời chúc cho bạn hôm nay',
+  receiveTitle: 'Lời chúc gửi đến bạn',
   receiveSalutation: 'Gửi bạn,',
   sendSalutation: 'Gửi một người lạ,',
   loading: 'Đang mở thư…',
   anonymous: 'Một người lạ',
-  empty: 'Hộp thư đang trống, bạn quay lại sau một chút nhé.',
-  reported: 'Lời chúc hôm nay đã được báo cáo và ẩn đi. Hẹn bạn ngày mai nhé.',
+  empty: 'Bạn đã mở hết thư hiện có rồi, hãy quay lại sau khi có thêm lời chúc mới nhé.',
+  reported: 'Lời chúc này đã được báo cáo và ẩn đi. Bạn có thể mở lá thư mới sau 3 tiếng nhé.',
+  cooldownNote: 'Mỗi 3 tiếng bạn có thể mở một lá thư mới.',
   retry: 'Thử lại',
   report: 'Báo cáo',
   reporting: 'Đang báo cáo…',
+  replyButton: 'Hồi âm',
+  replyLabel: 'Lời hồi âm của bạn',
+  replySubmit: 'Gửi hồi âm',
+  replySending: 'Đang gửi…',
+  replyCancel: 'Huỷ',
+  replySentLabel: 'Hồi âm của bạn:',
+  replyRequired: 'Bạn hãy viết lời hồi âm trước khi gửi.',
+  replyTooLong: 'Lời hồi âm đang dài quá giới hạn.',
   sendButton: 'Gửi lời chúc',
   sendTitle: 'Gửi lời chúc tới người lạ',
+  inboxButton: 'Hồi âm',
+  inboxTitle: 'Hồi âm cho thư của bạn',
+  inboxSalutation: 'Những lời nhắn gửi lại,',
+  inboxLoading: 'Đang tải hồi âm…',
+  inboxEmpty: 'Bạn chưa gửi lời chúc nào từ trình duyệt này.',
+  inboxNoReplies: 'Chưa có ai hồi âm thư này.',
+  inboxReplyPrefix: 'Người lạ hồi âm:',
   contentLabel: 'Lời chúc của bạn',
   authorLabel: 'Biệt danh (không bắt buộc)',
   submit: 'Gửi đi',

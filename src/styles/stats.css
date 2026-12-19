@@ -53,8 +53,8 @@
 /* Màn dọc: nhỏ hơn; ẩn khi tờ thư đang mở để không đè lên tờ thư. */
 @media (max-aspect-ratio: 1/1) {
   .stats {
-    /* Chừa chỗ cho cột nút điều khiển bên phải (khoảng 5rem) kể cả ở 320px. */
-    max-width: calc(100vw - 7rem);
+    /* Chừa chỗ cho cụm nút điều khiển bên phải kể cả ở màn hẹp 320px. */
+    max-width: min(9.5rem, 42vw);
     padding: 0.3rem 0.5rem;
     font-size: 0.68rem;
     line-height: 1.4;
