@@ -137,6 +137,15 @@
   }
 }
 
+/* Ngang rất thấp và hẹp (vd. 667x375): căn đếm ngược theo cột thư rộng hơn. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) and (max-width: 760px) {
+  .is-scrolled.has-letter .countdown {
+    left: 42%;
+    right: max(0.75rem, env(safe-area-inset-right));
+    transform: scale(0.62);
+  }
+}
+
 /* Màn dọc: giới thiệu và đếm ngược xếp chồng ở đỉnh, đè lên cây. */
 @media (max-aspect-ratio: 1/1) {
   .hero {
@@ -179,6 +188,37 @@
 
   .countdown--christmas .countdown__heading {
     font-size: 0.75em;
+  }
+}
+
+/* Điện thoại rất hẹp (<= 400px): thu nhỏ tiêu đề và mô tả cho gọn. */
+@media (max-aspect-ratio: 1/1) and (max-width: 400px) {
+  .hero__title {
+    font-size: clamp(1.3rem, 6vw, 1.85rem);
+  }
+
+  .hero__description {
+    font-size: clamp(0.78rem, 3.2vw, 0.92rem);
+    line-height: 1.4;
+  }
+}
+
+/* Điện thoại dọc màn thấp (vd. 320x568, 360x640, 375x667): tránh mô tả đè lên đếm ngược. */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .countdown {
+    top: clamp(8.75rem, 23vh, 11.5rem);
+    font-size: clamp(1.45rem, 7.5vw, 2.4rem);
+  }
+
+  .is-past-hero .countdown {
+    font-size: clamp(1.35rem, 6.5vw, 2rem);
+  }
+}
+
+/* Khi chiều cao quá thấp (vd. bàn phím ảo mở trên điện thoại dọc): ẩn đếm ngược khi mở thư. */
+@media (max-aspect-ratio: 1/1) and (max-height: 520px) {
+  .is-scrolled.has-letter .countdown {
+    display: none;
   }
 }
 

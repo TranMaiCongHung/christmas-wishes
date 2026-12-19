@@ -2,6 +2,7 @@
 export interface Statement {
   bind(...values: unknown[]): Statement;
   first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
   run(): Promise<{ meta: { changes: number } }>;
 }
 
@@ -15,4 +16,6 @@ export interface Env {
   readonly IP_HASH_SALT?: string;
   /** Tuỳ chọn: chỉ khi được đặt thì mới xác minh Turnstile. */
   readonly TURNSTILE_SECRET?: string;
+  /** Tuỳ chọn: khoá truy cập và ký cookie cho trang quản trị /admin. */
+  readonly ADMIN_SECRET?: string;
 }

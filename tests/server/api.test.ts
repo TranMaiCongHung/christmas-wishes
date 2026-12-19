@@ -80,6 +80,21 @@ describe('GET random', () => {
     const response = await randomWish(request('GET', 'nope', '1.1.1.1'), env);
     expect(response.status).toBe(400);
   });
+
+  it('limits 10 per hour per IP, even concurrently', async () => {
+    const now = 1_000_000_000;
+    const responses = await Promise.all(
+      Array.from({ length: 15 }, () => randomWish(request('GET', BOB, '1.1.1.1'), env, now)),
+    );
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(10);
+    const blocked = responses.filter((response) => response.status === 429);
+    expect(blocked).toHaveLength(5);
+    expect(await errorCode(blocked[0])).toBe('rate_limit');
+    expect(count('SELECT COALESCE(SUM(delivered_count), 0) AS n FROM wishes')).toBe(10);
+    expect((await randomWish(request('GET', BOB, '2.2.2.2'), env, now)).status).toBe(200);
+    expect((await randomWish(request('GET', BOB, '1.1.1.1'), env, now + 3_600_001)).status).toBe(200);
+  });
 });
 
 describe('POST wishes', () => {

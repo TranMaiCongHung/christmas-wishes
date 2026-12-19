@@ -1,6 +1,11 @@
 node_modules
 dist
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
 .wrangler
-.env*.local
+.env
+.env.*
+!.env.example
 NEXT_STEPS.md
+HANDOFF.md

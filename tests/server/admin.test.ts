@@ -1,0 +1,266 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AdminOverview } from '../../shared/admin';
+import { adminDeleteWish, adminLogin, adminLogout, adminOverview, adminUpdateWish } from '../../server/handlers/admin';
+import { createWish } from '../../server/handlers/createWish';
+import { heartbeat } from '../../server/handlers/heartbeat';
+import { randomWish } from '../../server/handlers/randomWish';
+import { reportWish } from '../../server/handlers/reportWish';
+import type { Env } from '../../server/types';
+import { createDatabase, toD1 } from './d1';
+
+const ALICE = '11111111-1111-4111-8111-111111111111';
+const BOB = '22222222-2222-4222-8222-222222222222';
+const ADMIN_SECRET = 'super-secret-admin-key-for-tests';
+
+let sqlite: DatabaseSync;
+let env: Env;
+
+beforeEach(() => {
+  sqlite = createDatabase();
+  env = { DB: toD1(sqlite), IP_HASH_SALT: 'test-salt', ADMIN_SECRET };
+});
+
+function req(
+  url: string,
+  options: { method?: string; ip?: string; client?: string; body?: unknown; cookie?: string } = {},
+): Request {
+  const headers: Record<string, string> = {
+    'CF-Connecting-IP': options.ip ?? '1.1.1.1',
+  };
+  if (options.client) headers['X-Client-Id'] = options.client;
+  if (options.cookie) headers.Cookie = options.cookie;
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  return new Request(url, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+}
+
+async function loginAndGetCookie(now: number): Promise<string> {
+  const res = await adminLogin(
+    req('https://example.test/api/admin/login', { method: 'POST', body: { token: ADMIN_SECRET } }),
+    env,
+    now,
+  );
+  expect(res.status).toBe(200);
+  const setCookie = res.headers.get('Set-Cookie') ?? '';
+  expect(setCookie).toContain('HttpOnly');
+  expect(setCookie).toContain('SameSite=Strict');
+  expect(setCookie).toContain('Secure');
+  return setCookie.split(';')[0];
+}
+
+describe('admin authentication', () => {
+  it('fails closed with 503 when ADMIN_SECRET is missing', async () => {
+    const noSecretEnv: Env = { DB: env.DB, IP_HASH_SALT: 'test-salt' };
+    expect(
+      (
+        await adminLogin(
+          req('https://example.test/api/admin/login', { method: 'POST', body: { token: 'x' } }),
+          noSecretEnv,
+        )
+      ).status,
+    ).toBe(503);
+    expect((await adminOverview(req('https://example.test/api/admin/overview'), noSecretEnv)).status).toBe(503);
+  });
+
+  it('rejects bad tokens and rate limits after 5 failures', async () => {
+    const now = 1_700_000_000_000;
+    for (let i = 0; i < 5; i += 1) {
+      const res = await adminLogin(
+        req('https://example.test/api/admin/login', { method: 'POST', ip: '9.9.9.9', body: { token: 'wrong' } }),
+        env,
+        now,
+      );
+      expect(res.status).toBe(401);
+    }
+    const blocked = await adminLogin(
+      req('https://example.test/api/admin/login', { method: 'POST', ip: '9.9.9.9', body: { token: ADMIN_SECRET } }),
+      env,
+      now + 1000,
+    );
+    expect(blocked.status).toBe(429);
+
+    // IP khác vẫn đăng nhập được.
+    const other = await adminLogin(
+      req('https://example.test/api/admin/login', { method: 'POST', ip: '8.8.8.8', body: { token: ADMIN_SECRET } }),
+      env,
+      now + 1000,
+    );
+    expect(other.status).toBe(200);
+  });
+
+  it('requires a valid session cookie on protected endpoints', async () => {
+    expect((await adminOverview(req('https://example.test/api/admin/overview'), env)).status).toBe(401);
+    expect(
+      (
+        await adminUpdateWish(
+          req('https://example.test/api/admin/wishes/abc', { method: 'PATCH', body: { status: 'hidden' } }),
+          env,
+          'abc',
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (await adminDeleteWish(req('https://example.test/api/admin/wishes/abc', { method: 'DELETE' }), env, 'abc'))
+        .status,
+    ).toBe(401);
+  });
+
+  it('clears the cookie on logout', async () => {
+    const res = await adminLogout(req('https://example.test/api/admin/logout', { method: 'POST' }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+});
+
+describe('admin overview and moderation', () => {
+  it('tracks visitors via heartbeat and returns full overview metrics without hashes', async () => {
+    const now = 1_766_100_000_000;
+    // Alice ghé lần 1, 5 phút sau vẫn tính 1 lượt; 35 phút sau tính lượt thứ 2.
+    await heartbeat(req('https://example.test/api/stats/heartbeat', { method: 'POST', client: ALICE, ip: '1.1.1.1' }), env, now - 40 * 60_000);
+    await heartbeat(req('https://example.test/api/stats/heartbeat', { method: 'POST', client: ALICE, ip: '1.1.1.1' }), env, now - 35 * 60_000);
+    await heartbeat(req('https://example.test/api/stats/heartbeat', { method: 'POST', client: ALICE, ip: '1.1.1.1' }), env, now);
+    await heartbeat(req('https://example.test/api/stats/heartbeat', { method: 'POST', client: BOB, ip: '2.2.2.2' }), env, now);
+
+    // Gửi 1 lời chúc từ Alice, Bob bốc 1 lá thư và báo cáo.
+    expect(
+      (
+        await createWish(
+          req('https://example.test/api/wishes', {
+            method: 'POST',
+            client: ALICE,
+            ip: '1.1.1.1',
+            body: { content: 'Chúc Giáng sinh an lành nhé', author: 'Minh' },
+          }),
+          env,
+          now,
+        )
+      ).status,
+    ).toBe(201);
+
+    const pickRes = await randomWish(
+      req('https://example.test/api/wishes/random', { client: BOB, ip: '2.2.2.2' }),
+      env,
+      now,
+    );
+    const pickedId = ((await pickRes.json()) as { wish: { id: string } }).wish.id;
+    await reportWish(
+      req(`https://example.test/api/wishes/${pickedId}/report`, { method: 'POST', client: BOB, ip: '2.2.2.2' }),
+      env,
+      pickedId,
+      now,
+    );
+
+    const cookie = await loginAndGetCookie(now);
+    const res = await adminOverview(
+      req('https://example.test/api/admin/overview?filter=all', { cookie }),
+      env,
+      now,
+    );
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).not.toMatch(/ip_hash|client_hash/);
+    const data = JSON.parse(text) as AdminOverview;
+
+    expect(data.summary).toMatchObject({
+      online: 2,
+      totalVisitors: 2,
+      totalVisits: 3,
+      visitors24h: 2,
+      newVisitors24h: 2,
+      totalWishes: 41,
+      visibleWishes: 41,
+      hiddenWishes: 0,
+      userWishes: 1,
+      seedWishes: 40,
+      wishes24h: 1,
+      totalDelivered: 1,
+      openedLastHour: 1,
+      totalReports: 1,
+      reportedWishes: 1,
+    });
+    expect(data.daily).toHaveLength(7);
+    expect(data.daily[6]).toMatchObject({ wishesSent: 1, newVisitors: 2 });
+
+    // Lọc theo người dùng gửi và tìm kiếm.
+    const userOnly = (await (
+      await adminOverview(
+        req('https://example.test/api/admin/overview?filter=user&q=Minh', { cookie }),
+        env,
+        now,
+      )
+    ).json()) as AdminOverview;
+    expect(userOnly.wishes).toHaveLength(1);
+    expect(userOnly.wishes[0]).toMatchObject({ author: 'Minh', isSeed: false });
+
+    // Lọc theo bị báo cáo.
+    const reported = (await (
+      await adminOverview(req('https://example.test/api/admin/overview?filter=reported', { cookie }), env, now)
+    ).json()) as AdminOverview;
+    expect(reported.wishes).toHaveLength(1);
+    expect(reported.wishes[0].id).toBe(pickedId);
+  });
+
+  it('hides, restores (clearing reports), and deletes wishes', async () => {
+    const now = 1_766_100_000_000;
+    const cookie = await loginAndGetCookie(now);
+    const id = (sqlite.prepare('SELECT id FROM wishes LIMIT 1').get() as { id: string }).id;
+    await reportWish(
+      req(`https://example.test/api/wishes/${id}/report`, { method: 'POST', client: BOB, ip: '2.2.2.2' }),
+      env,
+      id,
+      now,
+    );
+
+    expect(
+      (
+        await adminUpdateWish(
+          req(`https://example.test/api/admin/wishes/${id}`, {
+            method: 'PATCH',
+            cookie,
+            body: { status: 'hidden' },
+          }),
+          env,
+          id,
+          now,
+        )
+      ).status,
+    ).toBe(200);
+    expect((sqlite.prepare('SELECT status FROM wishes WHERE id = ?').get(id) as { status: string }).status).toBe(
+      'hidden',
+    );
+
+    expect(
+      (
+        await adminUpdateWish(
+          req(`https://example.test/api/admin/wishes/${id}`, {
+            method: 'PATCH',
+            cookie,
+            body: { status: 'visible' },
+          }),
+          env,
+          id,
+          now,
+        )
+      ).status,
+    ).toBe(200);
+    expect(sqlite.prepare('SELECT status, report_count FROM wishes WHERE id = ?').get(id)).toMatchObject({
+      status: 'visible',
+      report_count: 0,
+    });
+    expect((sqlite.prepare('SELECT COUNT(*) AS n FROM reports WHERE wish_id = ?').get(id) as { n: number }).n).toBe(0);
+
+    expect(
+      (await adminDeleteWish(req(`https://example.test/api/admin/wishes/${id}`, { method: 'DELETE', cookie }), env, id, now))
+        .status,
+    ).toBe(200);
+    expect(sqlite.prepare('SELECT id FROM wishes WHERE id = ?').get(id)).toBeUndefined();
+    expect(
+      (await adminDeleteWish(req(`https://example.test/api/admin/wishes/${id}`, { method: 'DELETE', cookie }), env, id, now))
+        .status,
+    ).toBe(404);
+  });
+});

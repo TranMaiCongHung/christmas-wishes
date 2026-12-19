@@ -18,6 +18,7 @@ export function toD1(sqlite: DatabaseSync): Database {
   const statement = (query: string, values: SQLInputValue[]): Statement => ({
     bind: (...next) => statement(query, next as SQLInputValue[]),
     first: async <T>() => (sqlite.prepare(query).get(...values) as T | undefined) ?? null,
+    all: async <T>() => ({ results: sqlite.prepare(query).all(...values) as T[] }),
     run: async () => ({ meta: { changes: Number(sqlite.prepare(query).run(...values).changes) } }),
   });
   return { prepare: (query) => statement(query, []) };

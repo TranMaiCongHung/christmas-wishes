@@ -2,6 +2,9 @@ export const SERVER_CONFIG = {
   /** Tối đa số lời chúc một IP được gửi trong mỗi cửa sổ thời gian. */
   rateLimitMax: 5,
   rateLimitWindowMs: 60 * 60 * 1000,
+  /** Tối đa số lần bốc lời chúc một IP được gọi trong mỗi cửa sổ thời gian (đủ cho chung IP, chặn cào dữ liệu). */
+  randomLimitMax: 10,
+  randomLimitWindowMs: 60 * 60 * 1000,
   /** Số IP khác nhau báo cáo thì lời chúc bị ẩn. */
   reportHideThreshold: 3,
   /** Trình duyệt không gửi heartbeat trong khoảng này thì coi như đã rời trang. */
@@ -12,6 +15,15 @@ export const SERVER_CONFIG = {
   maxBodyBytes: 8 * 1024,
   maxTurnstileTokenLength: 2048,
   turnstileVerifyUrl: 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+  /** Khoảng nghỉ tối thiểu để tính là một lượt truy cập mới của cùng một trình duyệt. */
+  visitorSessionGapMs: 30 * 60 * 1000,
+  /** Thời hạn phiên đăng nhập quản trị (24 giờ). */
+  adminSessionTtlMs: 24 * 60 * 60 * 1000,
+  /** Tối đa số lần đăng nhập sai từ một IP trong cửa sổ thời gian. */
+  adminLoginMaxAttempts: 5,
+  adminLoginWindowMs: 15 * 60 * 1000,
+  /** Số lượng lời chúc tối đa trả về mỗi lần tải lịch sử ở trang quản trị. */
+  adminMaxWishes: 200,
 } as const;
 
 export const ERROR_MESSAGES = {
@@ -28,6 +40,11 @@ export const ERROR_MESSAGES = {
   profanity: 'Lời chúc có từ ngữ chưa phù hợp, bạn viết nhẹ nhàng hơn nhé.',
   illegal: 'Lời chúc có nội dung vi phạm pháp luật hoặc quảng cáo, bạn viết lại nhé.',
   rateLimit: 'Bạn đã gửi nhiều lời chúc rồi, hãy thử lại sau khoảng một giờ nhé.',
+  randomRateLimit: 'Bạn đã mở nhiều lá thư rồi, hãy thử lại sau khoảng một giờ nhé.',
   turnstile: 'Chưa xác minh được bạn không phải robot, bạn thử lại nhé.',
   notFound: 'Không tìm thấy lời chúc này.',
+  adminDisabled: 'Trang quản trị chưa được bật (thiếu ADMIN_SECRET).',
+  adminUnauthorized: 'Mã quản trị không đúng hoặc phiên đăng nhập đã hết hạn.',
+  adminRateLimit: 'Bạn đã thử sai quá nhiều lần, vui lòng đợi 15 phút.',
+  badStatus: 'Trạng thái lời chúc không hợp lệ.',
 } as const;

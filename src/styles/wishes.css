@@ -155,7 +155,7 @@
 
   /* Có tờ thư: hai nút nằm dưới đếm ngược (đang ở đỉnh), tờ thư chiếm phần còn lại. */
   .is-scrolled.has-letter .wish-column {
-    top: calc(8rem + env(safe-area-inset-top));
+    top: calc(clamp(5.75rem, 12.5vh, 8rem) + env(safe-area-inset-top));
     bottom: calc(3.5rem + env(safe-area-inset-bottom));
     gap: 0.5rem;
   }
@@ -635,6 +635,79 @@ input.wish-field__control:focus {
     width: 2.4rem;
     height: 2.4rem;
     font-size: 0.45rem;
+  }
+}
+
+/* Điện thoại dọc (<= 480px): tối ưu khoảng thở, viền thư và vùng chạm nút đóng. */
+@media (max-aspect-ratio: 1/1) and (max-width: 480px) {
+  .wish-button {
+    min-height: 2.75rem;
+    padding: 0.55em 1.05em;
+    font-size: 0.88rem;
+  }
+
+  .letter {
+    --line: 1.7rem;
+    padding: 1.25rem 1rem 1.25rem;
+    border-width: 7px;
+    transform: rotate(-0.4deg);
+  }
+
+  .letter__close {
+    top: 0.15rem;
+    right: 0.15rem;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+
+  .letter__action--seal {
+    padding: 0.45rem 1.35rem;
+  }
+}
+
+/* Điện thoại dọc màn thấp (vd. 320x568, 360x640, 375x667): thu gọn lời chúc để không chạm nút. */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .greeting {
+    bottom: clamp(10.5rem, 24vh, 13.5rem);
+  }
+
+  .greeting__to {
+    font-size: clamp(1.45rem, 6vw, 2.1rem);
+  }
+
+  .greeting__msg {
+    margin-top: 0.45rem;
+    font-size: clamp(0.88rem, 3.6vw, 1.05rem);
+    line-height: 1.4;
+  }
+
+  .wish-column {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Khi bàn phím ảo mở trên điện thoại dọc: cho tờ thư gần như toàn bộ chiều cao. */
+@media (max-aspect-ratio: 1/1) and (max-height: 520px) {
+  .is-scrolled.has-letter .wish-column {
+    top: calc(0.5rem + env(safe-area-inset-top));
+    bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Ngang rất thấp và hẹp (vd. 667x375): nới rộng cột thư để nút không bị cắt chữ nhiều. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) and (max-width: 760px) {
+  .is-scrolled.has-letter .wish-column {
+    left: 42%;
+    right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  .is-scrolled.has-letter .wish-actions {
+    gap: 0.35rem;
+  }
+
+  .is-scrolled.has-letter .wish-button {
+    padding: 0.25em 0.55em;
+    font-size: 0.72rem;
   }
 }
 

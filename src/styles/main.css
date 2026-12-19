@@ -4,6 +4,8 @@ body {
   background: #000;
   color: #fff;
   font-family: Consolas, Menlo, 'DejaVu Sans Mono', 'Courier New', monospace;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 html {
@@ -115,6 +117,30 @@ html::-webkit-scrollbar {
   /* Có tờ thư: bảng số liệu đã ẩn nên hai nút trở lại hàng ngang cho đỡ tốn chiều cao. */
   .is-scrolled.has-letter .controls {
     flex-direction: row;
+  }
+}
+
+/* Điện thoại dọc màn thấp (vd. 320x568, 360x640, 375x667): thu gọn gợi ý cuộn. */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .scroll-hint {
+    font-size: 1rem;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Khi chiều cao quá thấp (vd. đang mở bàn phím ảo gõ thư): ẩn nút điều khiển để nhường chỗ cho tờ thư. */
+@media (max-aspect-ratio: 1/1) and (max-height: 520px) {
+  .is-scrolled.has-letter .controls {
+    display: none;
+  }
+}
+
+/* Màn cảm ứng: vùng chạm thoải mái hơn cho nút xoay/màu. */
+@media (pointer: coarse) {
+  .controls button {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.78rem;
   }
 }
 
