@@ -52,10 +52,34 @@ export interface AdminReplyRow {
   readonly createdAt: number;
 }
 
+export interface AdminPagination {
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+  readonly totalPages: number;
+}
+
 export interface AdminOverview {
   readonly summary: AdminSummary;
   readonly daily: readonly AdminDailyPoint[];
   readonly wishes: readonly AdminWishRow[];
+  readonly wishesPagination: AdminPagination;
   readonly replies: readonly AdminReplyRow[];
+  readonly repliesPagination: AdminPagination;
   readonly generatedAt: number;
+}
+
+export interface AdminWishRepliesDetail {
+  readonly wish: {
+    readonly id: string;
+    readonly content: string;
+    readonly author: string | null;
+    readonly isSeed: boolean;
+    readonly createdAt: number;
+  };
+  readonly replies: readonly {
+    readonly id: string;
+    readonly content: string;
+    readonly createdAt: number;
+  }[];
 }

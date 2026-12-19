@@ -29,8 +29,14 @@ export const SERVER_CONFIG = {
   adminLoginWindowMs: 15 * 60 * 1000,
   /** Số lượng lời chúc tối đa trả về mỗi lần tải lịch sử ở trang quản trị. */
   adminMaxWishes: 200,
+  /** Kích thước trang mặc định và tối đa cho phân trang lời chúc ở trang quản trị. */
+  adminWishesPageSize: 20,
+  adminWishesMaxPageSize: 50,
   /** Số lượng hồi âm tối đa trả về mỗi lần tải lịch sử ở trang quản trị. */
   adminMaxReplies: 200,
+  /** Kích thước trang mặc định và tối đa cho phân trang hồi âm ở trang quản trị. */
+  adminRepliesPageSize: 20,
+  adminRepliesMaxPageSize: 50,
 } as const;
 
 export const ERROR_MESSAGES = {

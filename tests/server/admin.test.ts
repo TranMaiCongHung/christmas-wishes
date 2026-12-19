@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AdminOverview } from '../../shared/admin';
+import type { AdminOverview, AdminWishRepliesDetail } from '../../shared/admin';
 import {
   adminDeleteReply,
   adminDeleteWish,
@@ -8,6 +8,7 @@ import {
   adminLogout,
   adminOverview,
   adminUpdateWish,
+  adminWishReplies,
 } from '../../server/handlers/admin';
 import { createWish } from '../../server/handlers/createWish';
 import { heartbeat } from '../../server/handlers/heartbeat';
@@ -342,5 +343,148 @@ describe('admin overview and moderation', () => {
         )
       ).status,
     ).toBe(404);
+  });
+
+  it('paginates wishes and clamps out-of-range page numbers', async () => {
+    const now = 1_766_100_000_000;
+    const cookie = await loginAndGetCookie(now);
+
+    const page1 = (await (
+      await adminOverview(req('https://example.test/api/admin/overview?page=1&pageSize=15', { cookie }), env, now)
+    ).json()) as AdminOverview;
+    expect(page1.wishes).toHaveLength(15);
+    expect(page1.wishesPagination).toEqual({
+      page: 1,
+      pageSize: 15,
+      total: 40,
+      totalPages: 3,
+    });
+
+    const page2 = (await (
+      await adminOverview(req('https://example.test/api/admin/overview?page=2&pageSize=15', { cookie }), env, now)
+    ).json()) as AdminOverview;
+    expect(page2.wishes).toHaveLength(15);
+    expect(page2.wishesPagination.page).toBe(2);
+    const ids1 = new Set(page1.wishes.map((w) => w.id));
+    expect(page2.wishes.every((w) => !ids1.has(w.id))).toBe(true);
+
+    const pageLast = (await (
+      await adminOverview(req('https://example.test/api/admin/overview?page=99&pageSize=15', { cookie }), env, now)
+    ).json()) as AdminOverview;
+    expect(pageLast.wishes).toHaveLength(10);
+    expect(pageLast.wishesPagination.page).toBe(3);
+  });
+
+  it('paginates replies and clamps out-of-range reply page numbers', async () => {
+    const now = 1_766_100_000_000;
+    const cookie = await loginAndGetCookie(now);
+    const wishIds = (sqlite.prepare('SELECT id FROM wishes LIMIT 12').all() as { id: string }[]).map((r) => r.id);
+    for (let i = 0; i < 12; i += 1) {
+      await replyWish(
+        req(`https://example.test/api/wishes/${wishIds[i]}/reply`, {
+          method: 'POST',
+          client: BOB,
+          ip: `10.0.0.${i + 1}`,
+          body: { content: `Hồi âm số ${i + 1}` },
+        }),
+        env,
+        wishIds[i],
+        now + i,
+      );
+    }
+
+    const r1 = (await (
+      await adminOverview(
+        req('https://example.test/api/admin/overview?replyPage=1&replyPageSize=10', { cookie }),
+        env,
+        now + 100,
+      )
+    ).json()) as AdminOverview;
+    expect(r1.replies).toHaveLength(10);
+    expect(r1.repliesPagination).toEqual({
+      page: 1,
+      pageSize: 10,
+      total: 12,
+      totalPages: 2,
+    });
+
+    const r2 = (await (
+      await adminOverview(
+        req('https://example.test/api/admin/overview?replyPage=2&replyPageSize=10', { cookie }),
+        env,
+        now + 100,
+      )
+    ).json()) as AdminOverview;
+    expect(r2.replies).toHaveLength(2);
+    expect(r2.repliesPagination.page).toBe(2);
+    const rIds1 = new Set(r1.replies.map((r) => r.id));
+    expect(r2.replies.every((r) => !rIds1.has(r.id))).toBe(true);
+
+    const rLast = (await (
+      await adminOverview(
+        req('https://example.test/api/admin/overview?replyPage=99&replyPageSize=10', { cookie }),
+        env,
+        now + 100,
+      )
+    ).json()) as AdminOverview;
+    expect(rLast.replies).toHaveLength(2);
+    expect(rLast.repliesPagination.page).toBe(2);
+  });
+
+  it('returns wish replies detail for popup modal and guards auth/404', async () => {
+    const now = 1_766_100_000_000;
+    const wishId = (sqlite.prepare('SELECT id FROM wishes LIMIT 1').get() as { id: string }).id;
+    expect(
+      (await adminWishReplies(req(`https://example.test/api/admin/wishes/${wishId}/replies`), env, wishId, now))
+        .status,
+    ).toBe(401);
+
+    const cookie = await loginAndGetCookie(now);
+    expect(
+      (
+        await adminWishReplies(
+          req('https://example.test/api/admin/wishes/missing/replies', { cookie }),
+          env,
+          'missing',
+          now,
+        )
+      ).status,
+    ).toBe(404);
+
+    await replyWish(
+      req(`https://example.test/api/wishes/${wishId}/reply`, {
+        method: 'POST',
+        client: ALICE,
+        ip: '1.1.1.1',
+        body: { content: 'Hồi âm cũ hơn' },
+      }),
+      env,
+      wishId,
+      now,
+    );
+    await replyWish(
+      req(`https://example.test/api/wishes/${wishId}/reply`, {
+        method: 'POST',
+        client: BOB,
+        ip: '2.2.2.2',
+        body: { content: 'Hồi âm mới nhất' },
+      }),
+      env,
+      wishId,
+      now + 1000,
+    );
+
+    const res = await adminWishReplies(
+      req(`https://example.test/api/admin/wishes/${wishId}/replies`, { cookie }),
+      env,
+      wishId,
+      now + 2000,
+    );
+    expect(res.status).toBe(200);
+    const raw = await res.text();
+    expect(raw).not.toMatch(/client_hash|ip_hash/);
+    const detail = JSON.parse(raw) as AdminWishRepliesDetail;
+    expect(detail.wish.id).toBe(wishId);
+    expect(detail.replies.map((r) => r.content)).toEqual(['Hồi âm mới nhất', 'Hồi âm cũ hơn']);
   });
 });

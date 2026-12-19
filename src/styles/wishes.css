@@ -226,6 +226,10 @@
   box-shadow: 0 0 24px rgba(255, 196, 70, 0.7);
 }
 
+.wish-button:active {
+  transform: translateY(1px) scale(0.97);
+}
+
 .wish-button:not(:first-child):hover,
 .wish-button:not(:first-child):focus-visible {
   background: rgba(90, 62, 20, 0.85);
@@ -234,6 +238,38 @@
 .wish-button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
+}
+
+/* Nút đang mở tờ thư: giữ nổi bật nền vàng + viền sáng trắng để biết rõ đang ở mục nào. */
+.wish-button[aria-expanded='true'],
+.wish-button[aria-expanded='true']:hover,
+.wish-button[aria-expanded='true']:focus-visible {
+  font-weight: 700;
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffefbe, #f5bd3a);
+  border-color: #fff6d6;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 22px rgba(255, 196, 70, 0.75);
+  transform: translateY(-1px);
+  opacity: 1;
+}
+
+/* Khi có một tờ thư đang mở, làm dịu các nút còn lại để nút đang chọn nổi hẳn lên. */
+.has-letter .wish-button[aria-expanded='false'] {
+  font-weight: 500;
+  color: #ffe7b0;
+  background: rgba(20, 14, 6, 0.72);
+  border-color: rgba(255, 216, 120, 0.45);
+  box-shadow: none;
+  opacity: 0.78;
+}
+
+.has-letter .wish-button[aria-expanded='false']:hover,
+.has-letter .wish-button[aria-expanded='false']:focus-visible {
+  opacity: 1;
+  background: rgba(70, 48, 16, 0.85);
+  border-color: rgba(255, 216, 120, 0.8);
 }
 
 .wish-button__icon {
@@ -1009,7 +1045,11 @@ input.wish-field__control:focus {
   }
 
   .wish-button:hover,
-  .wish-button:focus-visible {
+  .wish-button:focus-visible,
+  .wish-button:active,
+  .wish-button[aria-expanded='true'],
+  .wish-button[aria-expanded='true']:hover,
+  .wish-button[aria-expanded='true']:focus-visible {
     transform: none;
   }
 

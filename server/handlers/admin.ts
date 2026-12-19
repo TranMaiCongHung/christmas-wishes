@@ -3,6 +3,7 @@ import type {
   AdminOverview,
   AdminReplyRow,
   AdminWishFilter,
+  AdminWishRepliesDetail,
   AdminWishRow,
 } from '../../shared/admin';
 import {
@@ -106,7 +107,13 @@ function parseFilter(value: string | null): AdminWishFilter {
   return 'all';
 }
 
-function buildWishListQuery(filter: AdminWishFilter, search: string): { sql: string; values: unknown[] } {
+function parsePositiveInt(value: string | null, fallback: number): number {
+  if (!value) return fallback;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function buildWishWhere(filter: AdminWishFilter, search: string): { clause: string; values: unknown[] } {
   const where: string[] = [];
   const values: unknown[] = [];
 
@@ -122,7 +129,15 @@ function buildWishListQuery(filter: AdminWishFilter, search: string): { sql: str
     values.push(pattern, pattern);
   }
 
-  const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  return { clause: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '', values };
+}
+
+function buildWishListQuery(
+  clause: string,
+  values: unknown[],
+  limit: number,
+  offset: number,
+): { sql: string; values: unknown[] } {
   const sql = `
 SELECT
   id,
@@ -137,12 +152,11 @@ SELECT
 FROM wishes
 ${clause}
 ORDER BY created_at DESC, rowid DESC
-LIMIT ?`;
-  values.push(SERVER_CONFIG.adminMaxWishes);
-  return { sql, values };
+LIMIT ? OFFSET ?`;
+  return { sql, values: [...values, limit, offset] };
 }
 
-function buildReplyListQuery(search: string): { sql: string; values: unknown[] } {
+function buildReplyWhere(search: string): { clause: string; values: unknown[] } {
   const where: string[] = [];
   const values: unknown[] = [];
 
@@ -155,7 +169,15 @@ function buildReplyListQuery(search: string): { sql: string; values: unknown[] }
     values.push(pattern, pattern, pattern);
   }
 
-  const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  return { clause: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '', values };
+}
+
+function buildReplyListQuery(
+  clause: string,
+  values: unknown[],
+  limit: number,
+  offset: number,
+): { sql: string; values: unknown[] } {
   const sql = `
 SELECT
   r.id,
@@ -169,9 +191,8 @@ FROM replies r
 JOIN wishes w ON w.id = r.wish_id
 ${clause}
 ORDER BY r.created_at DESC, r.rowid DESC
-LIMIT ?`;
-  values.push(SERVER_CONFIG.adminMaxReplies);
-  return { sql, values };
+LIMIT ? OFFSET ?`;
+  return { sql, values: [...values, limit, offset] };
 }
 
 export function adminLogin(request: Request, env: Env, now: number = Date.now()): Promise<Response> {
@@ -216,6 +237,19 @@ export function adminOverview(request: Request, env: Env, now: number = Date.now
     const url = new URL(request.url);
     const filter = parseFilter(url.searchParams.get('filter'));
     const search = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
+    const requestedPage = parsePositiveInt(url.searchParams.get('page'), 1);
+    const pageSize = Math.min(
+      SERVER_CONFIG.adminWishesMaxPageSize,
+      Math.max(10, parsePositiveInt(url.searchParams.get('pageSize'), SERVER_CONFIG.adminWishesPageSize)),
+    );
+    const requestedReplyPage = parsePositiveInt(url.searchParams.get('replyPage'), 1);
+    const replyPageSize = Math.min(
+      SERVER_CONFIG.adminRepliesMaxPageSize,
+      Math.max(
+        10,
+        parsePositiveInt(url.searchParams.get('replyPageSize'), SERVER_CONFIG.adminRepliesPageSize),
+      ),
+    );
 
     await env.DB.prepare(DELETE_STALE_PRESENCE)
       .bind(now - SERVER_CONFIG.onlineWindowMs)
@@ -224,8 +258,28 @@ export function adminOverview(request: Request, env: Env, now: number = Date.now
     const dayAgo = now - DAY_MS;
     const hourAgo = now - HOUR_MS;
     const { startMs, keys } = lastSevenDaysRange(now);
-    const wishListQuery = buildWishListQuery(filter, search);
-    const replyListQuery = buildReplyListQuery(search);
+    const wishWhere = buildWishWhere(filter, search);
+    const replyWhere = buildReplyWhere(search);
+    const [wishCountRow, replyCountRow] = await Promise.all([
+      env.DB.prepare(`SELECT COUNT(*) AS n FROM wishes ${wishWhere.clause}`)
+        .bind(...wishWhere.values)
+        .first<{ n: number }>(),
+      env.DB.prepare(`SELECT COUNT(*) AS n FROM replies r JOIN wishes w ON w.id = r.wish_id ${replyWhere.clause}`)
+        .bind(...replyWhere.values)
+        .first<{ n: number }>(),
+    ]);
+    const totalWishesFiltered = Number(wishCountRow?.n ?? 0);
+    const totalPages = Math.max(1, Math.ceil(totalWishesFiltered / pageSize));
+    const page = Math.min(requestedPage, totalPages);
+    const offset = (page - 1) * pageSize;
+
+    const totalRepliesFiltered = Number(replyCountRow?.n ?? 0);
+    const replyTotalPages = Math.max(1, Math.ceil(totalRepliesFiltered / replyPageSize));
+    const replyPage = Math.min(requestedReplyPage, replyTotalPages);
+    const replyOffset = (replyPage - 1) * replyPageSize;
+
+    const wishListQuery = buildWishListQuery(wishWhere.clause, wishWhere.values, pageSize, offset);
+    const replyListQuery = buildReplyListQuery(replyWhere.clause, replyWhere.values, replyPageSize, replyOffset);
 
     const [
       onlineRow,
@@ -348,7 +402,19 @@ export function adminOverview(request: Request, env: Env, now: number = Date.now
       },
       daily,
       wishes,
+      wishesPagination: {
+        page,
+        pageSize,
+        total: totalWishesFiltered,
+        totalPages,
+      },
       replies,
+      repliesPagination: {
+        page: replyPage,
+        pageSize: replyPageSize,
+        total: totalRepliesFiltered,
+        totalPages: replyTotalPages,
+      },
       generatedAt: now,
     };
 
@@ -412,5 +478,47 @@ export function adminDeleteReply(
     const result = await env.DB.prepare('DELETE FROM replies WHERE id = ?').bind(replyId).run();
     if (result.meta.changes === 0) throw new HttpError(404, 'not_found', ERROR_MESSAGES.replyNotFound);
     return json({ ok: true });
+  });
+}
+
+export function adminWishReplies(
+  request: Request,
+  env: Env,
+  wishId: string,
+  now: number = Date.now(),
+): Promise<Response> {
+  return guard(async () => {
+    await requireAdmin(request, env, now);
+    const wishRow = await env.DB.prepare(
+      `SELECT id, content, author, CASE WHEN client_hash IS NULL THEN 1 ELSE 0 END AS isSeed, created_at AS createdAt
+       FROM wishes WHERE id = ?`,
+    )
+      .bind(wishId)
+      .first<{ id: string; content: string; author: string | null; isSeed: number; createdAt: number }>();
+    if (!wishRow) throw new HttpError(404, 'not_found', ERROR_MESSAGES.notFound);
+
+    const replyRows = await env.DB.prepare(
+      `SELECT id, content, created_at AS createdAt
+       FROM replies WHERE wish_id = ?
+       ORDER BY created_at DESC, rowid DESC`,
+    )
+      .bind(wishId)
+      .all<{ id: string; content: string; createdAt: number }>();
+
+    const detail: AdminWishRepliesDetail = {
+      wish: {
+        id: wishRow.id,
+        content: wishRow.content,
+        author: wishRow.author,
+        isSeed: Number(wishRow.isSeed) === 1,
+        createdAt: Number(wishRow.createdAt),
+      },
+      replies: replyRows.results.map((row) => ({
+        id: row.id,
+        content: row.content,
+        createdAt: Number(row.createdAt),
+      })),
+    };
+    return json(detail);
   });
 }

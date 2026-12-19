@@ -2,8 +2,10 @@ import './admin.css';
 import type {
   AdminDailyPoint,
   AdminOverview,
+  AdminPagination,
   AdminReplyRow,
   AdminWishFilter,
+  AdminWishRepliesDetail,
   AdminWishRow,
 } from '../../shared/admin';
 import type { ApiErrorBody } from '../../shared/wish';
@@ -22,6 +24,10 @@ interface State {
   overview: AdminOverview | null;
   filter: AdminWishFilter;
   search: string;
+  page: number;
+  pageSize: number;
+  replyPage: number;
+  replyPageSize: number;
   autoRefresh: boolean;
   error: string;
   busyId: string | null;
@@ -31,12 +37,27 @@ const state: State = {
   overview: null,
   filter: 'all',
   search: '',
+  page: 1,
+  pageSize: 20,
+  replyPage: 1,
+  replyPageSize: 20,
   autoRefresh: true,
   error: '',
   busyId: null,
 };
 
 let refreshTimer = 0;
+let activeModal: HTMLElement | null = null;
+let modalKeyHandler: ((event: KeyboardEvent) => void) | null = null;
+
+function closeModal(): void {
+  if (modalKeyHandler) {
+    window.removeEventListener('keydown', modalKeyHandler);
+    modalKeyHandler = null;
+  }
+  activeModal?.remove();
+  activeModal = null;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -235,8 +256,20 @@ function createWishRow(wish: AdminWishRow, root: HTMLElement): HTMLTableRowEleme
   const tdDelivered = el('td', undefined, formatNumber(wish.deliveredCount));
   tdDelivered.dataset.label = 'Đã mở';
 
-  const tdReplies = el('td', undefined, formatNumber(wish.replyCount));
+  const tdReplies = el('td');
   tdReplies.dataset.label = 'Hồi âm';
+  if (wish.replyCount > 0) {
+    tr.className = 'wish-row--clickable';
+    tr.title = 'Bấm để xem các hồi âm của lời chúc này';
+    tdReplies.append(el('span', 'reply-count-badge', `${formatNumber(wish.replyCount)} hồi âm`));
+    tr.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.row-actions')) return;
+      void openWishRepliesModal(root, wish);
+    });
+  } else {
+    tdReplies.textContent = '0';
+  }
 
   const tdReports = el('td', undefined, formatNumber(wish.reportCount));
   tdReports.dataset.label = 'Báo cáo';
@@ -322,6 +355,7 @@ async function deleteReply(root: HTMLElement, id: string): Promise<void> {
   state.busyId = null;
   if (!result.ok) {
     if (result.status === 401) {
+      closeModal();
       renderLogin(root, result.message);
       return;
     }
@@ -330,6 +364,105 @@ async function deleteReply(root: HTMLElement, id: string): Promise<void> {
     return;
   }
   await loadOverview(root);
+}
+
+async function openWishRepliesModal(root: HTMLElement, wish: AdminWishRow): Promise<void> {
+  closeModal();
+
+  const backdrop = el('div', 'modal-backdrop');
+  backdrop.addEventListener('click', (event) => {
+    if (event.target === backdrop) closeModal();
+  });
+
+  const card = el('div', 'modal-card');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-label', 'Chi tiết hồi âm của lời chúc');
+
+  const header = el('div', 'modal-header');
+  const title = el('h3', 'modal-title', `Hồi âm cho lời chúc (${formatNumber(wish.replyCount)})`);
+  const closeBtn = el('button', 'btn btn--small', '× Đóng');
+  closeBtn.type = 'button';
+  closeBtn.addEventListener('click', closeModal);
+  header.append(title, closeBtn);
+
+  const wishBox = el('div', 'modal-wish');
+  wishBox.append(el('div', 'wish-content', wish.content));
+  const wishMeta = el('div', 'wish-author');
+  wishMeta.textContent = `${wish.author ? `— ${wish.author}` : '— Ẩn danh'} · ${formatDateTime(wish.createdAt)}`;
+  if (wish.isSeed) wishMeta.append(el('span', 'badge badge--seed', 'Mẫu'));
+  wishBox.append(wishMeta);
+
+  const listWrap = el('div', 'modal-replies');
+  listWrap.append(el('p', 'empty-state', 'Đang tải danh sách hồi âm…'));
+
+  card.append(header, wishBox, listWrap);
+  backdrop.append(card);
+  document.body.append(backdrop);
+  activeModal = backdrop;
+
+  modalKeyHandler = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') closeModal();
+  };
+  window.addEventListener('keydown', modalKeyHandler);
+
+  const renderModalReplies = (items: AdminWishRepliesDetail['replies']): void => {
+    title.textContent = `Hồi âm cho lời chúc (${formatNumber(items.length)})`;
+    if (items.length === 0) {
+      listWrap.replaceChildren(el('p', 'empty-state', 'Lời chúc này chưa còn hồi âm nào.'));
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    for (const item of items) {
+      const row = el('div', 'modal-reply-item');
+      const body = el('div', 'modal-reply-body');
+      body.append(
+        el('p', 'modal-reply-text', item.content),
+        el('p', 'wish-time', formatDateTime(item.createdAt)),
+      );
+      const delBtn = el('button', 'btn btn--small btn--danger', 'Xoá');
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', async () => {
+        if (!window.confirm('Bạn có chắc muốn xoá vĩnh viễn hồi âm này?')) return;
+        delBtn.disabled = true;
+        const delRes = await apiFetch<{ ok: true }>(`/api/admin/replies/${encodeURIComponent(item.id)}`, {
+          method: 'DELETE',
+        });
+        if (!delRes.ok) {
+          if (delRes.status === 401) {
+            closeModal();
+            renderLogin(root, delRes.message);
+            return;
+          }
+          delBtn.disabled = false;
+          state.error = delRes.message;
+          renderDashboard(root);
+          return;
+        }
+        items = items.filter((entry) => entry.id !== item.id);
+        renderModalReplies(items);
+        void loadOverview(root, true);
+      });
+      row.append(body, delBtn);
+      fragment.append(row);
+    }
+    listWrap.replaceChildren(fragment);
+  };
+
+  const result = await apiFetch<AdminWishRepliesDetail>(
+    `/api/admin/wishes/${encodeURIComponent(wish.id)}/replies`,
+  );
+  if (activeModal !== backdrop) return;
+  if (!result.ok) {
+    if (result.status === 401) {
+      closeModal();
+      renderLogin(root, result.message);
+      return;
+    }
+    listWrap.replaceChildren(el('p', 'banner-error', result.message));
+    return;
+  }
+  renderModalReplies(result.data.replies);
 }
 
 async function mutateWish(
@@ -358,6 +491,57 @@ async function mutateWish(
     return;
   }
   await loadOverview(root);
+}
+
+function createPaginationBar(
+  pagination: AdminPagination,
+  unitLabel: string,
+  onPageChange: (nextPage: number) => void,
+  onPageSizeChange: (nextSize: number) => void,
+): HTMLElement {
+  const bar = el('div', 'pagination');
+  const start = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
+  const end = Math.min(pagination.total, pagination.page * pagination.pageSize);
+  const info = el(
+    'span',
+    'pagination__info',
+    `Hiển thị ${formatNumber(start)}–${formatNumber(end)} / ${formatNumber(pagination.total)} ${unitLabel}`,
+  );
+
+  const controls = el('div', 'pagination__controls');
+  const sizeSelect = el('select', 'page-size-select');
+  sizeSelect.setAttribute('aria-label', `Số ${unitLabel} mỗi trang`);
+  for (const size of [10, 20, 50]) {
+    const option = el('option', undefined, `${size} / trang`);
+    option.value = String(size);
+    option.selected = pagination.pageSize === size;
+    sizeSelect.append(option);
+  }
+  sizeSelect.addEventListener('change', () => onPageSizeChange(Number(sizeSelect.value)));
+
+  const prevBtn = el('button', 'btn btn--small', '← Trước');
+  prevBtn.type = 'button';
+  prevBtn.disabled = pagination.page <= 1;
+  prevBtn.addEventListener('click', () => {
+    if (pagination.page > 1) onPageChange(pagination.page - 1);
+  });
+
+  const pageLabel = el(
+    'span',
+    'pagination__page',
+    `Trang ${formatNumber(pagination.page)} / ${formatNumber(pagination.totalPages)}`,
+  );
+
+  const nextBtn = el('button', 'btn btn--small', 'Sau →');
+  nextBtn.type = 'button';
+  nextBtn.disabled = pagination.page >= pagination.totalPages;
+  nextBtn.addEventListener('click', () => {
+    if (pagination.page < pagination.totalPages) onPageChange(pagination.page + 1);
+  });
+
+  controls.append(sizeSelect, prevBtn, pageLabel, nextBtn);
+  bar.append(info, controls);
+  return bar;
 }
 
 function renderDashboard(root: HTMLElement): void {
@@ -393,6 +577,7 @@ function renderDashboard(root: HTMLElement): void {
   const logoutBtn = el('button', 'btn btn--danger', 'Đăng xuất');
   logoutBtn.type = 'button';
   logoutBtn.addEventListener('click', async () => {
+    closeModal();
     await apiFetch('/api/admin/logout', { method: 'POST' });
     state.overview = null;
     renderLogin(root);
@@ -461,7 +646,7 @@ function renderDashboard(root: HTMLElement): void {
   // History panel
   const historyPanel = el('section', 'panel');
   historyPanel.append(
-    el('h2', 'panel__title', `Lịch sử lời chúc (${formatNumber(data.wishes.length)} kết quả)`),
+    el('h2', 'panel__title', `Lịch sử lời chúc (${formatNumber(data.wishesPagination.total)} kết quả)`),
   );
 
   const toolbar = el('div', 'toolbar');
@@ -475,6 +660,7 @@ function renderDashboard(root: HTMLElement): void {
     btn.type = 'button';
     btn.addEventListener('click', () => {
       state.filter = item.id;
+      state.page = 1;
       void loadOverview(root);
     });
     pills.append(btn);
@@ -490,6 +676,8 @@ function renderDashboard(root: HTMLElement): void {
   searchForm.addEventListener('submit', (event) => {
     event.preventDefault();
     state.search = searchInput.value.trim();
+    state.page = 1;
+    state.replyPage = 1;
     void loadOverview(root);
   });
   searchForm.append(searchInput, searchBtn);
@@ -514,7 +702,22 @@ function renderDashboard(root: HTMLElement): void {
     }
     table.append(thead, tbody);
     tableWrap.append(table);
-    historyPanel.append(tableWrap);
+    historyPanel.append(
+      tableWrap,
+      createPaginationBar(
+        data.wishesPagination,
+        'lời chúc',
+        (nextPage) => {
+          state.page = nextPage;
+          void loadOverview(root);
+        },
+        (nextSize) => {
+          state.pageSize = nextSize;
+          state.page = 1;
+          void loadOverview(root);
+        },
+      ),
+    );
   }
 
   shell.append(historyPanel);
@@ -522,7 +725,7 @@ function renderDashboard(root: HTMLElement): void {
   // Replies panel
   const repliesPanel = el('section', 'panel panel--spaced');
   repliesPanel.append(
-    el('h2', 'panel__title', `Chi tiết hồi âm (${formatNumber(data.replies.length)} kết quả)`),
+    el('h2', 'panel__title', `Chi tiết hồi âm (${formatNumber(data.repliesPagination.total)} kết quả)`),
   );
 
   if (data.replies.length === 0) {
@@ -542,7 +745,22 @@ function renderDashboard(root: HTMLElement): void {
     }
     replyTable.append(replyHead, replyBody);
     replyTableWrap.append(replyTable);
-    repliesPanel.append(replyTableWrap);
+    repliesPanel.append(
+      replyTableWrap,
+      createPaginationBar(
+        data.repliesPagination,
+        'hồi âm',
+        (nextPage) => {
+          state.replyPage = nextPage;
+          void loadOverview(root);
+        },
+        (nextSize) => {
+          state.replyPageSize = nextSize;
+          state.replyPage = 1;
+          void loadOverview(root);
+        },
+      ),
+    );
   }
 
   shell.append(repliesPanel);
@@ -553,7 +771,13 @@ async function loadOverview(root: HTMLElement, silent = false): Promise<void> {
   if (!silent && !state.overview) {
     root.replaceChildren(el('div', 'loading-state', 'Đang tải dữ liệu quản trị…'));
   }
-  const params = new URLSearchParams({ filter: state.filter });
+  const params = new URLSearchParams({
+    filter: state.filter,
+    page: String(state.page),
+    pageSize: String(state.pageSize),
+    replyPage: String(state.replyPage),
+    replyPageSize: String(state.replyPageSize),
+  });
   if (state.search) params.set('q', state.search);
   const result = await apiFetch<AdminOverview>(`/api/admin/overview?${params.toString()}`);
   if (!result.ok) {
@@ -567,6 +791,8 @@ async function loadOverview(root: HTMLElement, silent = false): Promise<void> {
     return;
   }
   state.overview = result.data;
+  state.page = result.data.wishesPagination.page;
+  state.replyPage = result.data.repliesPagination.page;
   state.error = '';
   renderDashboard(root);
   startAutoRefresh(root);
